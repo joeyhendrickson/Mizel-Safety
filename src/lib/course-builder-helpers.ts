@@ -147,7 +147,7 @@ CONTENT QUALITY STANDARDS:
 - Use the provided training materials extensively to ensure accuracy
 - Write at a professional level appropriate for workplace training
 - Include practical tips, warnings, and best practices in lesson content
-- CRITICAL: DO NOT use ANY markdown formatting symbols (**, *, _, #, `, etc.) - write ONLY plain text without any formatting symbols
+- CRITICAL: DO NOT use ANY markdown formatting symbols like asterisks, underscores, hash symbols, or code formatting - write ONLY plain text without any formatting symbols
 - All text must be plain text only - no bold, italic, headers, code blocks, or any other markdown formatting
 
 Question Type Guidelines:
@@ -718,7 +718,7 @@ CRITICAL: Maintain linear progression:
 - Ensure continuity and logical flow throughout
 - Reference concepts from earlier topics when appropriate
 
-CRITICAL: DO NOT use ANY markdown formatting symbols (**, *, _, #, `, etc.) - write ONLY plain text without any formatting symbols
+CRITICAL: DO NOT use ANY markdown formatting symbols like asterisks, underscores, hash symbols, or code formatting - write ONLY plain text without any formatting symbols
 - All text must be plain text only - no bold, italic, headers, code blocks, or any other markdown formatting`
 
   const userMessage = `Course: "${courseData.title}"

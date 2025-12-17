@@ -98,7 +98,7 @@ Generate content that is:
 - Appropriate for the specified difficulty level
 - Comprehensive and detailed
 - Industry-standard compliant
-- CRITICAL: DO NOT use ANY markdown formatting symbols (**, *, _, #, `, etc.) - write ONLY plain text without any formatting symbols
+- CRITICAL: DO NOT use ANY markdown formatting symbols like asterisks, underscores, hash symbols, or code formatting - write ONLY plain text without any formatting symbols
 - All text must be plain text only - no bold, italic, headers, code blocks, or any other markdown formatting
 - Remove all markdown formatting from content (no **, no *, no #, etc.)`
 
