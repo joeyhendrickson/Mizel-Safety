@@ -147,7 +147,10 @@ IMPORTANT:
 - Create a logical progression through the topics
 - Make content engaging and practical
 - Include real-world examples and applications
-- Ensure quizzes test actual understanding, not just facts`
+- Ensure quizzes test actual understanding, not just facts
+- CRITICAL: DO NOT use ANY markdown formatting symbols (**, *, _, #, `, etc.) - write ONLY plain text without any formatting symbols
+- All text must be plain text only - no bold, italic, headers, or any other markdown formatting
+- Remove all markdown formatting from content (no **, no *, no #, etc.)`
 
     // Generate the course structure
     console.log('Calling OpenAI API...')
@@ -194,6 +197,73 @@ IMPORTANT:
         message: 'Invalid course structure generated',
         courseStructure
       }, { status: 500 })
+    }
+
+    // Remove markdown formatting from all text content
+    const removeMarkdown = (text: string): string => {
+      if (!text || typeof text !== 'string') return text
+      // Remove all markdown formatting symbols
+      return text
+        .replace(/\*\*/g, '') // Remove ** (bold)
+        .replace(/\*([^*]+)\*/g, '$1') // Remove *text* (italic) but keep the text
+        .replace(/\*/g, '') // Remove any remaining single *
+        .replace(/#{1,6}\s/g, '') // Remove markdown headers
+        .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1') // Convert [text](url) to just text
+        .replace(/__/g, '') // Remove __ (bold alternative)
+        .replace(/_([^_]+)_/g, '$1') // Remove _text_ (italic) but keep the text
+        .replace(/_/g, '') // Remove any remaining single _
+        .replace(/`([^`]+)`/g, '$1') // Remove `code` but keep the text
+        .replace(/```[\s\S]*?```/g, '') // Remove code blocks
+        .trim()
+    }
+
+    // Clean all text fields in the course structure
+    if (courseStructure.course) {
+      if (courseStructure.course.description) {
+        courseStructure.course.description = removeMarkdown(courseStructure.course.description)
+      }
+    }
+
+    // Clean topics and lessons
+    if (Array.isArray(courseStructure.topics)) {
+      courseStructure.topics = courseStructure.topics.map((topic: any) => {
+        if (topic.title) topic.title = removeMarkdown(topic.title)
+        if (topic.description) topic.description = removeMarkdown(topic.description)
+        
+        if (Array.isArray(topic.lessons)) {
+          topic.lessons = topic.lessons.map((lesson: any) => {
+            if (lesson.title) lesson.title = removeMarkdown(lesson.title)
+            if (lesson.content) lesson.content = removeMarkdown(lesson.content)
+            return lesson
+          })
+        }
+        
+        return topic
+      })
+    }
+
+    // Clean quizzes
+    if (Array.isArray(courseStructure.quizzes)) {
+      courseStructure.quizzes = courseStructure.quizzes.map((quiz: any) => {
+        if (quiz.title) quiz.title = removeMarkdown(quiz.title)
+        if (quiz.description) quiz.description = removeMarkdown(quiz.description)
+        
+        if (Array.isArray(quiz.questions)) {
+          quiz.questions = quiz.questions.map((question: any) => {
+            if (question.question) question.question = removeMarkdown(question.question)
+            if (question.explanation) question.explanation = removeMarkdown(question.explanation)
+            if (Array.isArray(question.options)) {
+              question.options = question.options.map(removeMarkdown)
+            }
+            if (question.correctAnswer && typeof question.correctAnswer === 'string') {
+              question.correctAnswer = removeMarkdown(question.correctAnswer)
+            }
+            return question
+          })
+        }
+        
+        return quiz
+      })
     }
 
     return NextResponse.json({

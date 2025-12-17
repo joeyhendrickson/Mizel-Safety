@@ -19,10 +19,14 @@ const CourseBuilder = () => {
     title: '',
     description: '',
     difficulty: 'beginner' as 'beginner' | 'intermediate' | 'expert',
-    generateFeaturedImage: true, // Requires WordPress Application Password in .env.local
+    generateFeaturedImage: false, // AI generate images (mutually exclusive with searchImages)
+    searchImages: false, // Search existing media library images (mutually exclusive with generateFeaturedImage)
     numberOfTopics: 3, // Optimized for reliable generation within token limits
     lessonsPerTopic: 3  // Optimized for reliable generation within token limits
   })
+
+  // Internet speed for time estimation (optional, in Mbps)
+  const [internetSpeed, setInternetSpeed] = useState<number>(100) // Default 100 Mbps
 
   useEffect(() => {
     checkAdminAuth()
@@ -60,10 +64,190 @@ const CourseBuilder = () => {
   }
 
   const handleInputChange = (field: string, value: any) => {
-    setCourseData(prev => ({
-      ...prev,
-      [field]: value
-    }))
+    setCourseData(prev => {
+      const updated = {
+        ...prev,
+        [field]: value
+      }
+      
+      // Make generateFeaturedImage and searchImages mutually exclusive
+      if (field === 'generateFeaturedImage' && value === true) {
+        updated.searchImages = false
+      } else if (field === 'searchImages' && value === true) {
+        updated.generateFeaturedImage = false
+      }
+      
+      return updated
+    })
+  }
+
+  // Calculate estimated build time
+  const calculateBuildTime = () => {
+    const totalLessons = courseData.numberOfTopics * courseData.lessonsPerTopic
+    const costEstimate = calculateTokenCost()
+    
+    // Time estimates (in seconds)
+    // GPT-4.1 API processing time (not dependent on internet speed for most cases)
+    const GPT4_BASE_TIME = 5 // Base overhead per API call
+    const GPT4_TIME_PER_1K_TOKENS = 2 // ~2 seconds per 1K output tokens
+    
+    // DALL-E image generation time
+    const DALL_E_TIME_PER_IMAGE = 15 // ~15 seconds per image
+    
+    // WordPress upload time (depends on internet speed)
+    const WORDPRESS_UPLOAD_TIME_PER_IMAGE = Math.max(2, 10 / (internetSpeed / 10)) // 2-10 seconds depending on speed
+    
+    // Pinecone query time
+    const PINECONE_QUERY_TIME = 3
+    
+    let totalTime = 0
+    
+    // Pinecone query (always happens)
+    totalTime += PINECONE_QUERY_TIME
+    
+    // GPT-4.1 generation time
+    if (costEstimate.useMultiCall) {
+      // Metadata call
+      totalTime += GPT4_BASE_TIME + (4000 / 1000) * GPT4_TIME_PER_1K_TOKENS
+      
+      // Batch calls (sequential)
+      const topicsPerBatch = 3
+      const numberOfBatches = Math.ceil(courseData.numberOfTopics / topicsPerBatch)
+      
+      for (let i = 0; i < numberOfBatches; i++) {
+        const topicsInBatch = Math.min(topicsPerBatch, courseData.numberOfTopics - (i * topicsPerBatch))
+        const lessonsInBatch = topicsInBatch * courseData.lessonsPerTopic
+        const batchOutputTokens = (lessonsInBatch * 500 * 1.3) + (topicsInBatch * 20 * 90) + (topicsInBatch * 200)
+        totalTime += GPT4_BASE_TIME + (batchOutputTokens / 1000) * GPT4_TIME_PER_1K_TOKENS
+      }
+    } else {
+      // Single call
+      totalTime += GPT4_BASE_TIME + (costEstimate.estimatedOutputTokens / 1000) * GPT4_TIME_PER_1K_TOKENS
+    }
+    
+    // DALL-E image generation (if enabled)
+    if (courseData.generateFeaturedImage) {
+      const totalImages = 1 + totalLessons // 1 course + 1 per lesson
+      totalTime += totalImages * DALL_E_TIME_PER_IMAGE
+      totalTime += totalImages * WORDPRESS_UPLOAD_TIME_PER_IMAGE // Upload time
+    } else if (courseData.searchImages) {
+      // Image search is faster (just API calls, no generation)
+      const totalImages = 1 + totalLessons
+      totalTime += totalImages * 2 // ~2 seconds per search
+      totalTime += totalImages * WORDPRESS_UPLOAD_TIME_PER_IMAGE // Upload time (if found)
+    }
+    
+    // WordPress course/topic/lesson/quiz creation time
+    const WORDPRESS_CREATION_TIME = 1 // ~1 second per API call
+    totalTime += WORDPRESS_CREATION_TIME * (1 + courseData.numberOfTopics + totalLessons + courseData.numberOfTopics) // Course + topics + lessons + quizzes
+    
+    return {
+      totalSeconds: Math.round(totalTime),
+      minutes: Math.floor(totalTime / 60),
+      seconds: Math.round(totalTime % 60),
+      breakdown: {
+        pinecone: PINECONE_QUERY_TIME,
+        gpt4: Math.round(totalTime - PINECONE_QUERY_TIME - (courseData.generateFeaturedImage ? (1 + totalLessons) * (DALL_E_TIME_PER_IMAGE + WORDPRESS_UPLOAD_TIME_PER_IMAGE) : 0) - (WORDPRESS_CREATION_TIME * (1 + courseData.numberOfTopics + totalLessons + courseData.numberOfTopics))),
+        dalle: courseData.generateFeaturedImage ? (1 + totalLessons) * DALL_E_TIME_PER_IMAGE : 0,
+        wordpress: Math.round((courseData.generateFeaturedImage ? (1 + totalLessons) * WORDPRESS_UPLOAD_TIME_PER_IMAGE : 0) + (WORDPRESS_CREATION_TIME * (1 + courseData.numberOfTopics + totalLessons + courseData.numberOfTopics)))
+      }
+    }
+  }
+
+  // Calculate token cost estimate
+  const calculateTokenCost = () => {
+    const totalLessons = courseData.numberOfTopics * courseData.lessonsPerTopic
+    const totalQuizzes = courseData.numberOfTopics
+    
+    // Estimate output tokens (course content)
+    // Lessons: 500 words × 1.3 tokens/word × totalLessons
+    // Quizzes: 20 questions × 90 tokens/question × totalQuizzes
+    // Metadata: ~5,000 tokens (overview, objectives, etc.)
+    // Topic summaries: ~200 tokens × numberOfTopics
+    const estimatedOutputTokens = 
+      (totalLessons * 500 * 1.3) + 
+      (totalQuizzes * 20 * 90) + 
+      5000 + 
+      (courseData.numberOfTopics * 200)
+    
+    // Estimate input tokens
+    // System prompt: ~2,000 tokens
+    // User message: ~1,000 tokens
+    // Content from Pinecone: ~5,000 tokens (average)
+    const estimatedInputTokens = 2000 + 1000 + 5000
+    
+    // Check if multi-call will be used (threshold: 28,000 output tokens)
+    const useMultiCall = estimatedOutputTokens > 28000
+    const topicsPerBatch = 3
+    const numberOfBatches = useMultiCall 
+      ? Math.ceil(courseData.numberOfTopics / topicsPerBatch) 
+      : 1
+    
+    // Multi-call adds metadata generation call
+    const totalCalls = useMultiCall ? numberOfBatches + 1 : 1
+    
+    // Calculate costs per call
+    // GPT-4.1 pricing: $2.00 per million input tokens, $8.00 per million output tokens
+    const INPUT_COST_PER_MILLION = 2.00
+    const OUTPUT_COST_PER_MILLION = 8.00
+    
+    let totalInputTokens = 0
+    let totalOutputTokens = 0
+    
+    if (useMultiCall) {
+      // Metadata call
+      totalInputTokens += 2000 + 1000 + 5000 // Similar input
+      totalOutputTokens += 4000 // Metadata is smaller
+      
+      // Topic batch calls
+      for (let i = 0; i < numberOfBatches; i++) {
+        const topicsInBatch = Math.min(topicsPerBatch, courseData.numberOfTopics - (i * topicsPerBatch))
+        const lessonsInBatch = topicsInBatch * courseData.lessonsPerTopic
+        const quizzesInBatch = topicsInBatch
+        
+        // Input includes previous topics context (grows with each batch)
+        const previousTopicsContext = i * topicsPerBatch * 500 // ~500 tokens per previous topic
+        totalInputTokens += 2000 + 1000 + 5000 + previousTopicsContext
+        
+        // Output for this batch
+        const batchOutputTokens = 
+          (lessonsInBatch * 500 * 1.3) + 
+          (quizzesInBatch * 20 * 90) + 
+          (topicsInBatch * 200)
+        totalOutputTokens += batchOutputTokens
+      }
+    } else {
+      // Single call
+      totalInputTokens = estimatedInputTokens
+      totalOutputTokens = estimatedOutputTokens
+    }
+    
+    // Image generation costs (DALL-E 3: ~$0.04 per image)
+    const DALL_E_COST_PER_IMAGE = 0.04
+    let imageCost = 0
+    if (courseData.generateFeaturedImage) {
+      // 1 course image + 1 image per lesson
+      const totalImages = 1 + totalLessons
+      imageCost = totalImages * DALL_E_COST_PER_IMAGE
+    }
+    
+    // Calculate total cost
+    const inputCost = (totalInputTokens / 1_000_000) * INPUT_COST_PER_MILLION
+    const outputCost = (totalOutputTokens / 1_000_000) * OUTPUT_COST_PER_MILLION
+    const totalCost = inputCost + outputCost + imageCost
+    
+    return {
+      inputTokens: Math.round(totalInputTokens),
+      outputTokens: Math.round(totalOutputTokens),
+      totalTokens: Math.round(totalInputTokens + totalOutputTokens),
+      inputCost: inputCost,
+      outputCost: outputCost,
+      imageCost: imageCost,
+      totalCost: totalCost,
+      useMultiCall: useMultiCall,
+      numberOfCalls: totalCalls,
+      estimatedOutputTokens: Math.round(estimatedOutputTokens)
+    }
   }
 
 
@@ -81,16 +265,24 @@ const CourseBuilder = () => {
     setCreatedCourse(null)
 
     try {
+      // Create abort controller for timeout (fallback for browsers without AbortSignal.timeout)
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 300000) // 5 minute timeout
+
       const response = await fetch('/api/course-builder/create', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(courseData)
+        body: JSON.stringify(courseData),
+        signal: controller.signal
+      }).finally(() => {
+        clearTimeout(timeoutId)
       })
 
       if (!response.ok) {
-        throw new Error('Failed to create course')
+        const errorText = await response.text()
+        throw new Error(`Server error (${response.status}): ${errorText || 'Failed to create course'}`)
       }
 
       const reader = response.body?.getReader()
@@ -138,10 +330,63 @@ const CourseBuilder = () => {
           }
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating course:', error)
-      setLogs(prev => [...prev, `❌ Error: ${error}`])
+      
+      // Provide more specific error messages
+      let errorMessage = 'Unknown error occurred'
+      
+      if (error.name === 'AbortError' || error.message?.includes('timeout')) {
+        errorMessage = 'Request timed out. This may be due to a slow internet connection or large course size. Please try again.'
+      } else if (error.message?.includes('Failed to fetch') || error.message?.includes('network')) {
+        errorMessage = 'Network error: Unable to connect to the server. Please check:\n1. Your internet connection\n2. The development server is running (npm run dev)\n3. Try refreshing the page'
+      } else if (error.message) {
+        errorMessage = error.message
+      } else if (typeof error === 'string') {
+        errorMessage = error
+      }
+      
+      setLogs(prev => [...prev, `❌ Error: ${errorMessage}`])
       setCreating(false)
+      
+      // Show alert for network errors with recovery option
+      if (errorMessage.includes('Network error') || errorMessage.includes('Failed to fetch')) {
+        const shouldCheckStatus = confirm(
+          `Network Error\n\n${errorMessage}\n\n` +
+          `The backend may have continued processing your course.\n\n` +
+          `Would you like to check if the course was created in WordPress?`
+        )
+        
+        if (shouldCheckStatus) {
+          // Redirect to admin dashboard to check created courses
+          router.push('/admin-dashboard')
+        }
+      }
+    }
+  }
+
+  // Function to check if a course was created (for recovery after network issues)
+  const checkCourseStatus = async () => {
+    try {
+      const response = await fetch('/api/course-builder/get-created-courses')
+      const data = await response.json()
+      
+      if (data.success && data.courses) {
+        // Check if our course was created (by title match)
+        const matchingCourse = data.courses.find((c: any) => 
+          c.title.toLowerCase() === courseData.title.toLowerCase()
+        )
+        
+        if (matchingCourse) {
+          alert(`✅ Course was created successfully!\n\nTitle: ${matchingCourse.title}\nStatus: ${matchingCourse.status}\n\nCheck the admin dashboard for details.`)
+          router.push('/admin-dashboard')
+        } else {
+          alert('Course not found. It may still be processing, or the creation may have failed. Check the logs or try creating again.')
+        }
+      }
+    } catch (error) {
+      console.error('Error checking course status:', error)
+      alert('Could not check course status. Please check WordPress directly or view the logs.')
     }
   }
 
@@ -263,7 +508,7 @@ const CourseBuilder = () => {
                       <p className="text-xs text-gray-500 mt-1">Sets course level in LMS Tutor Basics</p>
                     </div>
 
-                    <div>
+                    <div className="space-y-3">
                       <label className="flex items-center cursor-pointer">
                         <input
                           type="checkbox"
@@ -272,8 +517,21 @@ const CourseBuilder = () => {
                           className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                         />
                         <span className="ml-3">
-                          <span className="text-sm font-medium text-gray-700">AI Generate Featured Image</span>
-                          <p className="text-xs text-gray-500">Generate course featured image based on title & description</p>
+                          <span className="text-sm font-medium text-gray-700">Generate Images</span>
+                          <p className="text-xs text-gray-500">AI will generate new featured images for the course and each lesson using DALL-E.</p>
+                        </span>
+                      </label>
+                      
+                      <label className="flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={courseData.searchImages}
+                          onChange={(e) => handleInputChange('searchImages', e.target.checked)}
+                          className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                        />
+                        <span className="ml-3">
+                          <span className="text-sm font-medium text-gray-700">Search Images</span>
+                          <p className="text-xs text-gray-500">Search existing images in WordPress media library and match them to course content using keyword matching. Uses fewer AI tokens.</p>
                         </span>
                       </label>
                     </div>
@@ -302,24 +560,24 @@ const CourseBuilder = () => {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Lessons Per Topic (2-5)
+                      Lessons Per Topic (2-10)
                     </label>
                     <input
                       type="number"
                       min="2"
-                      max="5"
+                      max="10"
                       value={courseData.lessonsPerTopic}
                       onChange={(e) => handleInputChange('lessonsPerTopic', parseInt(e.target.value) || 2)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
-                    <p className="text-xs text-gray-500 mt-1">Each lesson includes AI-generated content & image</p>
+                    <p className="text-xs text-gray-500 mt-1">Each lesson includes AI-generated content (400-600 words). Higher values work best when images are disabled.</p>
                   </div>
                 </div>
 
                 {/* Course Preview */}
                 <div className="mt-6 bg-gray-50 rounded-lg p-4">
                   <h4 className="text-sm font-semibold text-gray-900 mb-3">Course Preview</h4>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-4">
                     <div>
                       <span className="font-medium text-gray-700">Topics:</span>
                       <span className="ml-2 text-blue-600">{courseData.numberOfTopics}</span>
@@ -340,8 +598,121 @@ const CourseBuilder = () => {
                     </div>
                   </div>
                   
+                  {/* Token Cost Estimate */}
+                  {(() => {
+                    const costEstimate = calculateTokenCost()
+                    return (
+                      <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <h5 className="text-sm font-semibold text-blue-900 mb-2 flex items-center">
+                          <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          Estimated Token Cost
+                        </h5>
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                          <div>
+                            <span className="text-gray-600">Input Tokens:</span>
+                            <span className="ml-2 font-medium text-gray-900">{costEstimate.inputTokens.toLocaleString()}</span>
+                            <div className="text-gray-500">${costEstimate.inputCost.toFixed(4)}</div>
+                          </div>
+                          <div>
+                            <span className="text-gray-600">Output Tokens:</span>
+                            <span className="ml-2 font-medium text-gray-900">{costEstimate.outputTokens.toLocaleString()}</span>
+                            <div className="text-gray-500">${costEstimate.outputCost.toFixed(4)}</div>
+                          </div>
+                          {costEstimate.imageCost > 0 ? (
+                            <div>
+                              <span className="text-gray-600">Images (DALL-E):</span>
+                              <span className="ml-2 font-medium text-gray-900">{1 + (courseData.numberOfTopics * courseData.lessonsPerTopic)}</span>
+                              <div className="text-gray-500">${costEstimate.imageCost.toFixed(2)}</div>
+                            </div>
+                          ) : (
+                            <div>
+                              <span className="text-gray-600">Images:</span>
+                              <span className="ml-2 font-medium text-green-600">Disabled</span>
+                              <div className="text-green-600 text-xs">Saves ~${((1 + (courseData.numberOfTopics * courseData.lessonsPerTopic)) * 0.04).toFixed(2)}</div>
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-3 pt-3 border-t border-blue-200">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-blue-900">Total Estimated Cost:</span>
+                            <span className="text-lg font-bold text-blue-600">${costEstimate.totalCost.toFixed(2)}</span>
+                          </div>
+                          <div className="mt-1 text-xs text-gray-600">
+                            {costEstimate.useMultiCall ? (
+                              <span>Using {costEstimate.numberOfCalls} API calls (multi-call mode for large course)</span>
+                            ) : (
+                              <span>Using single API call</span>
+                            )}
+                            {' • '}
+                            <span>~{costEstimate.estimatedOutputTokens.toLocaleString()} output tokens</span>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })()}
+                  
+                  {/* Build Time Estimate */}
+                  {(() => {
+                    const timeEstimate = calculateBuildTime()
+                    return (
+                      <div className="mt-4 bg-purple-50 border border-purple-200 rounded-lg p-4">
+                        <h5 className="text-sm font-semibold text-purple-900 mb-2 flex items-center justify-between">
+                          <span className="flex items-center">
+                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Estimated Build Time
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              min="10"
+                              max="1000"
+                              value={internetSpeed}
+                              onChange={(e) => setInternetSpeed(parseInt(e.target.value) || 100)}
+                              className="w-20 px-2 py-1 text-xs border border-purple-300 rounded focus:ring-1 focus:ring-purple-500"
+                              placeholder="Mbps"
+                            />
+                            <span className="text-xs text-purple-600">Mbps</span>
+                          </div>
+                        </h5>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-purple-900">Total Estimated Time:</span>
+                          <span className="text-lg font-bold text-purple-600">
+                            {timeEstimate.minutes > 0 ? `${timeEstimate.minutes}m ` : ''}{timeEstimate.seconds}s
+                          </span>
+                        </div>
+                        <div className="text-xs text-purple-700 space-y-1">
+                          <div className="flex justify-between">
+                            <span>GPT-4.1 Generation:</span>
+                            <span>~{Math.round(timeEstimate.breakdown.gpt4)}s</span>
+                          </div>
+                          {timeEstimate.breakdown.dalle > 0 && (
+                            <div className="flex justify-between">
+                              <span>DALL-E Image Generation:</span>
+                              <span>~{Math.round(timeEstimate.breakdown.dalle)}s</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between">
+                            <span>WordPress Operations:</span>
+                            <span>~{Math.round(timeEstimate.breakdown.wordpress)}s</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Pinecone Query:</span>
+                            <span>~{Math.round(timeEstimate.breakdown.pinecone)}s</span>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-2 border-t border-purple-200 text-xs text-purple-600">
+                          Note: Actual time may vary based on API load and network conditions. Internet speed mainly affects image uploads.
+                        </div>
+                      </div>
+                    )
+                  })()}
+                  
                   {/* Warning for large courses */}
-                  {courseData.numberOfTopics * courseData.lessonsPerTopic > 15 && (
+                  {courseData.numberOfTopics * courseData.lessonsPerTopic > 30 && (
                     <div className="mt-4 bg-yellow-50 border border-yellow-200 rounded-lg p-3">
                       <div className="flex items-start">
                         <svg className="w-5 h-5 text-yellow-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -350,8 +721,8 @@ const CourseBuilder = () => {
                         <div className="ml-3">
                           <h5 className="text-sm font-medium text-yellow-800">Large Course Warning</h5>
                           <p className="text-xs text-yellow-700 mt-1">
-                            Courses with {courseData.numberOfTopics * courseData.lessonsPerTopic} lessons may take 2-3 minutes to generate. 
-                            Consider using 3-5 topics with 2-4 lessons each for faster generation.
+                            Large courses with {courseData.numberOfTopics * courseData.lessonsPerTopic} lessons may take 3-5 minutes to generate and use significant AI tokens. 
+                            For best results without images, try 5-8 topics with 5-7 lessons each. Very large courses (10×10) may hit token limits.
                           </p>
                         </div>
                       </div>
@@ -360,8 +731,8 @@ const CourseBuilder = () => {
                 </div>
               </div>
 
-              {/* Create Button */}
-              <div className="border-t pt-6">
+              {/* Create Button & Status Check */}
+              <div className="border-t pt-6 space-y-3">
                 <button
                   onClick={handleCreateCourse}
                   disabled={creating || !courseData.title.trim() || !courseData.description.trim()}
@@ -385,6 +756,21 @@ const CourseBuilder = () => {
                     </span>
                   )}
                 </button>
+                
+                {/* Check Course Status Button (for recovery after network issues) */}
+                {courseData.title.trim() && (
+                  <button
+                    onClick={checkCourseStatus}
+                    className="w-full py-2 px-4 rounded-lg font-medium text-sm bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors border border-gray-300"
+                  >
+                    <span className="flex items-center justify-center">
+                      <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Check if Course Was Created (Recovery)
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -54,11 +54,33 @@ export async function POST(request: NextRequest) {
 }
 
 async function executeCourseCreation(courseData: any, controller: ReadableStreamDefaultController) {
+  // Track if client is still connected
+  let clientConnected = true
+  
+  // Try to send progress, but don't fail if client disconnected
+  const safeSendProgress = async (step: string, progress: number, message: string) => {
+    if (!clientConnected) {
+      logToFile(`⚠️ Client disconnected, but continuing: ${message}`)
+      return
+    }
+    
+    try {
+      await sendProgress(controller, step, progress, message)
+    } catch (error: any) {
+      if (error.message?.includes('closed') || error.message?.includes('aborted')) {
+        clientConnected = false
+        logToFile(`⚠️ Client disconnected during ${step}. Backend will continue processing...`)
+      } else {
+        throw error
+      }
+    }
+  }
+  
   try {
     logToFile('Course creation started with data:', courseData)
     
     // Step 1: Query Pinecone for relevant content (direct function call)
-    await sendProgress(controller, 'querying_pinecone', 10, '🔍 Searching knowledge base for relevant content...')
+    await safeSendProgress('querying_pinecone', 10, '🔍 Searching knowledge base for relevant content...')
     
     const contentResult = await queryPineconeContent({
       title: courseData.title,
@@ -72,10 +94,10 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
       throw new Error(contentResult.message || 'Failed to query course content')
     }
 
-    await sendProgress(controller, 'content_found', 20, `📊 Found ${contentResult.content.total} relevant documents`)
+    await safeSendProgress('content_found', 20, `📊 Found ${contentResult.content.total} relevant documents`)
 
     // Step 2: Generate enhanced course structure with AI (direct function call)
-    await sendProgress(controller, 'generating_content', 30, '🤖 Generating comprehensive course structure and content...')
+    await safeSendProgress('generating_content', 30, '🤖 Generating comprehensive course structure and content...')
     
     const generateResult = await generateEnhancedCourse({
       courseData,
@@ -90,10 +112,10 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
     
     console.log('Generate course result:', generateResult)
 
-    await sendProgress(controller, 'content_generated', 50, `✅ Generated ${generateResult.statistics.totalTopics} topics, ${generateResult.statistics.totalLessons} lessons, ${generateResult.statistics.totalQuizzes} quizzes`)
+    await safeSendProgress('content_generated', 50, `✅ Generated ${generateResult.statistics.totalTopics} topics, ${generateResult.statistics.totalLessons} lessons, ${generateResult.statistics.totalQuizzes} quizzes`)
 
     // Step 3: Create enhanced course in Tutor LMS (direct function call)
-    await sendProgress(controller, 'creating_course', 60, '📚 Creating comprehensive course in Tutor LMS...')
+    await safeSendProgress('creating_course', 60, '📚 Creating comprehensive course in Tutor LMS...')
     
     logToFile('Sending to Tutor LMS:', {
       courseTitle: generateResult.courseStructure?.course?.title,
@@ -104,7 +126,11 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
       hasLearningObjectives: generateResult.courseStructure?.course?.learningObjectives?.length > 0
     })
     
-    const tutorResult = await createCourseInTutorLMS(generateResult.courseStructure, courseData.generateFeaturedImage)
+    const tutorResult = await createCourseInTutorLMS(
+      generateResult.courseStructure, 
+      courseData.generateFeaturedImage,
+      courseData.searchImages
+    )
     logToFile('Tutor LMS result:', tutorResult)
     
     if (!tutorResult.success) {
@@ -112,35 +138,92 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
       throw new Error(tutorResult.message || 'Failed to create course in Tutor LMS')
     }
 
-    await sendProgress(controller, 'course_created', 80, '✅ Comprehensive course created successfully in Tutor LMS')
+    await safeSendProgress('course_created', 80, '✅ Comprehensive course created successfully in Tutor LMS')
 
     // Step 4: Finalize
-    await sendProgress(controller, 'finalizing', 90, '🎯 Finalizing course setup with all content...')
+    await safeSendProgress('finalizing', 90, '🎯 Finalizing course setup with all content...')
     
     // Simulate finalization steps
     await new Promise(resolve => setTimeout(resolve, 1000))
 
-    // Step 6: Complete
-    const finalData = JSON.stringify({
-      type: 'complete',
-      message: '🎉 Comprehensive course created successfully!',
-      step: 'completed',
-      progress: 100,
-      course: {
+    // Log completion for later retrieval
+    logToFile('✅ Course creation completed successfully:', {
+      courseId: tutorResult.courseId,
+      title: courseData.title,
+      permalink: tutorResult.permalink,
+      statistics: generateResult.statistics,
+      timestamp: new Date().toISOString()
+    })
+
+    // Save course to tracking file (even if client disconnected)
+    try {
+      const coursesFile = path.join(process.cwd(), 'created-courses.json')
+      let createdCourses: any[] = []
+      
+      if (fs.existsSync(coursesFile)) {
+        try {
+          const fileContent = fs.readFileSync(coursesFile, 'utf8')
+          createdCourses = JSON.parse(fileContent)
+        } catch (error) {
+          logToFile('Error reading created courses file:', error)
+          createdCourses = []
+        }
+      }
+      
+      // Add or update the course
+      const existingIndex = createdCourses.findIndex((c: any) => c.id === tutorResult.courseId)
+      const savedCourseData = {
         id: tutorResult.courseId,
         title: courseData.title,
+        description: generateResult.courseStructure?.course?.description || '',
+        createdAt: new Date().toISOString(),
+        status: 'draft', // Courses are created as draft
         permalink: tutorResult.permalink,
-        statistics: generateResult.statistics,
-        hasFullContent: true,
-        includesCurriculum: true,
-        includesQuizzes: true,
-        includesMetadata: true
-      },
-      timestamp: new Date().toISOString()
-    }) + '\n\n'
-    
-    controller.enqueue(new TextEncoder().encode(`data: ${finalData}`))
-    controller.close()
+        statistics: generateResult.statistics
+      }
+      
+      if (existingIndex >= 0) {
+        createdCourses[existingIndex] = savedCourseData
+      } else {
+        createdCourses.push(savedCourseData)
+      }
+      
+      fs.writeFileSync(coursesFile, JSON.stringify(createdCourses, null, 2))
+      logToFile('✅ Course saved to tracking file:', tutorResult.courseId)
+    } catch (error: any) {
+      logToFile('⚠️ Failed to save course to tracking file:', error.message)
+      // Don't fail the whole process if tracking fails
+    }
+
+    // Step 6: Complete - only send if client still connected
+    if (clientConnected) {
+      const finalData = JSON.stringify({
+        type: 'complete',
+        message: '🎉 Comprehensive course created successfully!',
+        step: 'completed',
+        progress: 100,
+        course: {
+          id: tutorResult.courseId,
+          title: courseData.title,
+          permalink: tutorResult.permalink,
+          statistics: generateResult.statistics,
+          hasFullContent: true,
+          includesCurriculum: true,
+          includesQuizzes: true,
+          includesMetadata: true
+        },
+        timestamp: new Date().toISOString()
+      }) + '\n\n'
+      
+      try {
+        controller.enqueue(new TextEncoder().encode(`data: ${finalData}`))
+        controller.close()
+      } catch (error) {
+        logToFile('⚠️ Could not send completion to client (disconnected), but course was created successfully')
+      }
+    } else {
+      logToFile('✅ Course created successfully, but client was disconnected. Course ID:', tutorResult.courseId)
+    }
 
   } catch (error: any) {
     console.error('Error in course creation pipeline:', error)

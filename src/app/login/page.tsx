@@ -48,6 +48,7 @@ export default function LoginPage() {
 
     try {
       console.log('Attempting login with email:', email)
+      console.log('Supabase configured:', supabase !== null, 'URL:', process.env.NEXT_PUBLIC_SUPABASE_URL ? 'Set' : 'Not set')
       
       // First, try admin login
       try {
@@ -79,42 +80,55 @@ export default function LoginPage() {
       }
 
       // If admin login fails, try regular Supabase auth for clients
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
 
-      if (error) {
-        console.log('Auth error:', error)
-        setError(error.message)
-      } else if (data.user) {
-        console.log('User authenticated:', data.user.email)
+        if (error) {
+          console.log('Auth error:', error)
+          setError(error.message || 'Authentication failed')
+        } else if (data.user) {
+          console.log('User authenticated:', data.user.email)
 
-        // Check if user is a client
-        const { data: client, error: clientError } = await supabase
-          .from('clients')
-          .select('id, status')
-          .eq('email', email)
-          .single()
+          // Check if user is a client
+          const { data: client, error: clientError } = await supabase
+            .from('clients')
+            .select('id, status')
+            .eq('email', email)
+            .single()
 
-        console.log('Client check result:', { client, clientError })
+          console.log('Client check result:', { client, clientError })
 
-        if (clientError || !client) {
-          setError('No client or admin account found with this email')
-        } else {
-          setUserType('client')
-          
-          // Check if client account is approved
-          if (client.status === 'pending') {
-            setError('Your account is pending admin approval. You will be notified once approved.')
+          if (clientError || !client) {
+            setError('No client or admin account found with this email')
           } else {
-            router.push('/client-dashboard')
+            setUserType('client')
+            
+            // Check if client account is approved
+            if (client.status === 'pending') {
+              setError('Your account is pending admin approval. You will be notified once approved.')
+            } else {
+              router.push('/client-dashboard')
+            }
           }
         }
+      } catch (authError: any) {
+        console.error('Supabase auth error:', authError)
+        if (authError.message?.includes('Failed to fetch') || authError.message?.includes('NetworkError')) {
+          setError('Cannot connect to authentication service. Please check your internet connection and try again.')
+        } else {
+          setError(authError.message || 'Authentication failed')
+        }
       }
-    } catch (error) {
-      console.log('Unexpected error:', error)
-      setError('An unexpected error occurred')
+    } catch (error: any) {
+      console.error('Unexpected error:', error)
+      if (error.message?.includes('Failed to fetch')) {
+        setError('Cannot connect to the server. Please check your internet connection.')
+      } else {
+        setError(error.message || 'An unexpected error occurred')
+      }
     } finally {
       setLoading(false)
     }

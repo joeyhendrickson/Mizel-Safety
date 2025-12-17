@@ -23,6 +23,7 @@ type Course = {
   delivery_method: string[]
   featured_image_url: string
   slug: string
+  wordpressUrl?: string // Full WordPress course URL for "View Course" button
   enrollment_count: number
   view_count: number
 }
@@ -50,22 +51,26 @@ export default function Home() {
 
   const fetchCourses = async () => {
     try {
-      const { data, error } = await supabase
-        .from('courses')
-        .select('*')
-        .eq('is_active', true)
-        .limit(12)
-
-      if (error) {
-        console.error('Error fetching courses:', error)
-        setError('Failed to fetch courses')
-        return
+      // Fetch published courses from WordPress (source of truth)
+      const response = await fetch('/api/wordpress-courses')
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch courses: ${response.status}`)
       }
 
-      setCourses(data || [])
-    } catch (err) {
-      console.error('Unexpected error:', err)
-      setError('Something went wrong')
+      const result = await response.json()
+      
+      if (result.success && result.courses) {
+        setCourses(result.courses)
+        setError(null)
+      } else {
+        throw new Error(result.message || 'Failed to fetch courses')
+      }
+    } catch (err: any) {
+      console.error('Error fetching courses from WordPress:', err)
+      setError('Failed to load courses. Please try again later.')
+      // Set empty array on error to prevent UI issues
+      setCourses([])
     }
   }
 
@@ -265,12 +270,23 @@ export default function Home() {
                           </span>
                         ))}
                       </div>
-                      <Link
-                        href={`/course/${course.slug}`}
-                        className="block w-full bg-blue-600 text-white text-center font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
-                      >
-                        View Course
-                      </Link>
+                      {course.wordpressUrl ? (
+                        <a
+                          href={course.wordpressUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block w-full bg-blue-600 text-white text-center font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
+                        >
+                          View Course
+                        </a>
+                      ) : (
+                        <Link
+                          href={`/course/${course.slug}`}
+                          className="block w-full bg-blue-600 text-white text-center font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
+                        >
+                          View Course
+                        </Link>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -300,9 +316,9 @@ export default function Home() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
                 </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">25+ Years Experience</h3>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Industry Best Practices</h3>
                 <p className="text-gray-600 mb-4">Delivering comprehensive OSHA training and safety compliance solutions</p>
-                <div className="text-4xl font-bold text-blue-600">25+</div>
+                <div className="text-4xl font-bold text-blue-600">50+</div>
                 <div className="text-sm text-gray-500">Years Experience</div>
         </div>
         
@@ -313,10 +329,10 @@ export default function Home() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
                   </svg>
                 </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">Digital Learning</h3>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Multi-User Platform</h3>
                 <p className="text-gray-600 mb-4">Advanced User Experience</p>
                 <div className="text-4xl font-bold text-blue-600">100%</div>
-                <div className="text-sm text-gray-500">Digital Platform</div>
+                <div className="text-sm text-gray-500">User Ready</div>
       </div>
 
               {/* Flexible Delivery Card */}
@@ -341,10 +357,9 @@ export default function Home() {
                     <path d="M8 14h8v2H8v-2zm0-4h8v2H8v-2z" fill="currentColor"/>
                   </svg>
                 </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">Site Powered By AI</h3>
-                <p className="text-gray-600 mb-4">Our entire platform is powered by advanced AI technology. Get instant answers about OSHA regulations, course requirements, and training recommendations.</p>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Support</h3>
+                <p className="text-gray-600 mb-4">Powered by advanced technology and deep knowledge base, get instant answers about OSHA regulations, courses, and trainings.</p>
                 <div className="text-4xl font-bold text-blue-600">24/7</div>
-                <div className="text-sm text-gray-500">AI Support</div>
               </div>
             </div>
           </div>

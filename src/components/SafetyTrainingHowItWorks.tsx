@@ -43,9 +43,9 @@ const SafetyTrainingHowItWorks = () => {
             <div className="w-20 h-20 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
               <span className="text-white text-2xl font-bold">3</span>
             </div>
-            <h3 className="text-2xl font-bold text-gray-900 mb-4">Get Certified</h3>
+            <h3 className="text-2xl font-bold text-gray-900 mb-4">Request Custom Course</h3>
             <p className="text-xl text-gray-600">
-              Receive official OSHA completion cards and certificates to maintain compliance and protect your workforce.
+              Our system can develop specialized OSHA courses relevant for specific roles and teams
             </p>
           </div>
         </div>
@@ -55,7 +55,7 @@ const SafetyTrainingHowItWorks = () => {
             <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12 2L3 7v8c0 1.1.9 2 2 2h1v4c0 .55.45 1 1 1h8c.55 0 1-.45 1-1v-4h1c1.1 0 2-.9 2-2V7l-9-5z"/>
             </svg>
-            <span className="text-lg font-semibold">Site Powered By AI</span>
+            <span className="text-lg font-semibold">Modern Integrations</span>
           </div>
         </div>
       </div>

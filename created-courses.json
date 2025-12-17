@@ -133,5 +133,20 @@
       "totalQuestions": 15,
       "totalTags": 10
     }
+  },
+  {
+    "id": 369,
+    "title": "Hazard Identification in General Industry",
+    "description": "A presentation that focuses on training employees who work in the general industry sector at a textile company that uses chemical processes. The training should cover the expected hazards employees may be faced with, how to identify them, and common methods for controlling the hazards.\n\nAs a general industry worker, you must be aware of the latest safety standards set by the Occupational Safety and Health Administration (OSHA). You also must find time in your busy schedule to complete your required continuing education units (CEU). Designed to allow you to accomplish both, our OSHA 10-Hour General Industry course is an online OSHA-authorized version of OSHA’s popular Outreach Training Program and covers what you need to know to stay safe on the job. Upon completion, all course participants will receive a certificate of completion right away and earn their Department of Labor (DOL)/OSHA 10-Hour Card shipped within two weeks, allowing them to seek or maintain employment.\n\nNew: Our redesigned OSHA 10-Hour General Industry course represents our next generation of courses. With improved, interactive study guides and real-life scenarios, we’ve made it easier for you and your team to learn, retain information, and stay safe on the job. Our course works on any device. Take it on your laptop, mobile phone, or tablet and complete the course on your schedule - anywhere, anytime. \n\nYou’ll be trained on recognition, avoidance, abatement, and prevention of safety and health hazards in the workplace. You’ll also be up to date on workers’ rights, employer responsibilities, and how to file a complaint with OSHA and the Department of Labor (DOL). \n\nImprove workplace safety and compliance with our OSHA 10-Hour General Industry certification course.  This thorough online training is designed for both employees and employers, covering essential topics such as Worker rights and employer responsibilities under OSHA, requirements for personal protective equipment (PPE) and electrical hazards. Our user-friendly platform allows you to conveniently complete the OSHA 10 class online at your own pace. Gain valuable knowledge on safety regulations, hazard recognition, and prevention techniques specific to general industry settings. Earn your OSHA 10-Hour General Industry certification and show your dedication to maintaining a safe working environment. Enroll today and equip yourself with the necessary skills to ensure workplace safety.",
+    "createdAt": "2025-12-16T05:06:45.807Z",
+    "status": "draft",
+    "permalink": "https://wordpress-1537294-5934650.cloudwaysapps.com/course/hazard-identification-in-general-industry/",
+    "statistics": {
+      "totalTopics": 13,
+      "totalLessons": 39,
+      "totalQuizzes": 13,
+      "totalQuestions": 264,
+      "totalTags": 10
+    }
   }
 ]

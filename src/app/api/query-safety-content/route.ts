@@ -65,12 +65,12 @@ export async function POST(request: NextRequest) {
     // Format results for frontend
     const formattedResults =
       results.matches?.map((match) => ({
-        content: match.metadata?.text || '',
-        sourceFile: match.metadata?.file_name || 'Unknown',
-        folderPath: match.metadata?.folder_path || '',
-        mimeType: match.metadata?.mime_type || '',
-        relevanceScore: match.score || 0,
-        fileId: match.metadata?.file_id || '',
+      content: match.metadata?.text || '',
+      sourceFile: match.metadata?.file_name || 'Unknown',
+      folderPath: match.metadata?.folder_path || '',
+      mimeType: match.metadata?.mime_type || '',
+      relevanceScore: match.score || 0,
+      fileId: match.metadata?.file_id || '',
         modifiedTime: match.metadata?.modified_time || ''
       })) || []
 
@@ -101,9 +101,9 @@ export async function GET() {
 
     const indexName = process.env.PINECONE_INDEX || 'mizel-consulting'
     const index = pc.index(indexName)
-
+    
     const stats = await index.describeIndexStats()
-
+    
     return NextResponse.json({
       status: 'healthy',
       indexName,

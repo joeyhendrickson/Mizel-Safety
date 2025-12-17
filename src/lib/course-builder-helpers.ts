@@ -147,6 +147,8 @@ CONTENT QUALITY STANDARDS:
 - Use the provided training materials extensively to ensure accuracy
 - Write at a professional level appropriate for workplace training
 - Include practical tips, warnings, and best practices in lesson content
+- CRITICAL: DO NOT use ANY markdown formatting symbols (**, *, _, #, `, etc.) - write ONLY plain text without any formatting symbols
+- All text must be plain text only - no bold, italic, headers, code blocks, or any other markdown formatting
 
 Question Type Guidelines:
 - single_choice: Traditional multiple choice (one correct answer) - Use for factual knowledge
@@ -259,18 +261,46 @@ IMPORTANT REQUIREMENTS:
   * 15% open_ended (3 questions)
 - Base all content on the provided training materials from the knowledge base`
 
-    // Use gpt-4o which has higher token limits
+    // Use GPT-4.1 for all courses - 32,767 output tokens, 1M context window, best for comprehensive content
     console.log('🤖 Calling OpenAI to generate comprehensive course structure...')
     console.log(`📏 Generating ${numberOfTopics} topics with ${lessonsPerTopic} lessons each = ${totalLessons} total lessons`)
     console.log(`📝 Each lesson: 400-600 words | Each quiz: 20 questions`)
+    console.log(`🤖 Using model: gpt-4.1 (32,767 output tokens, 1M context window)`)
+    
+    // Calculate estimated output tokens to determine if we need to split into multiple calls
+    // Rough estimate: 500 words/lesson × 1.3 tokens/word + quiz questions + metadata
+    const estimatedOutputTokens = (totalLessons * 500 * 1.3) + (totalQuizzes * 20 * 10) + 5000
+    const MAX_TOKENS = 32767
+    const TOKEN_THRESHOLD = 28000 // Use multi-call if estimated > 28K (85% of limit)
+    
+    // Check if course is too large for a single API call
+    if (estimatedOutputTokens > TOKEN_THRESHOLD) {
+      console.log(`📊 Course is large (${Math.round(estimatedOutputTokens)} tokens). Splitting into multiple API calls...`)
+      return await generateCourseInBatches({
+        courseData,
+        content,
+        numberOfTopics,
+        lessonsPerTopic,
+        totalLessons,
+        totalQuizzes,
+        openai,
+        contentText,
+        mappedDifficulty
+      })
+    }
+    
+    // Single API call for smaller courses
+    const maxTokens = Math.min(Math.max(estimatedOutputTokens * 1.2, 16384), MAX_TOKENS)
+    
+    console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_tokens: ${maxTokens} (GPT-4.1 limit: 32,767)`)
     
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: "gpt-4.1", // GPT-4.1 - 32,767 output tokens, 1M context, best for all course sizes
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
       ],
-      max_tokens: 16384, // Full capacity - user has plenty of token budget available
+      max_tokens: maxTokens, // Dynamically adjusted based on course size
       temperature: 0.7,
       response_format: { type: "json_object" }
     })
@@ -282,8 +312,9 @@ IMPORTANT REQUIREMENTS:
     
     if (finishReason === 'length') {
       console.error('⚠️ WARNING: OpenAI response was TRUNCATED due to max_tokens limit!')
-      console.error('   This means the AI hit the 16,384 token output limit.')
+      console.error(`   This means the AI hit the ${maxTokens} token output limit.`)
       console.error('   The course structure may be incomplete.')
+      console.error('   Consider reducing the number of topics or lessons per topic.')
     }
 
     const reply = completion.choices[0]?.message?.content || ''
@@ -311,6 +342,84 @@ IMPORTANT REQUIREMENTS:
         success: false,
         message: 'Invalid course structure generated'
       }
+    }
+
+    // Remove markdown formatting from all text content
+    const removeMarkdown = (text: string): string => {
+      if (!text || typeof text !== 'string') return text
+      // Remove all markdown formatting symbols
+      return text
+        .replace(/\*\*/g, '') // Remove ** (bold)
+        .replace(/\*([^*]+)\*/g, '$1') // Remove *text* (italic) but keep the text
+        .replace(/\*/g, '') // Remove any remaining single *
+        .replace(/#{1,6}\s/g, '') // Remove markdown headers
+        .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1') // Convert [text](url) to just text
+        .replace(/__/g, '') // Remove __ (bold alternative)
+        .replace(/_([^_]+)_/g, '$1') // Remove _text_ (italic) but keep the text
+        .replace(/_/g, '') // Remove any remaining single _
+        .replace(/`([^`]+)`/g, '$1') // Remove `code` but keep the text
+        .replace(/```[\s\S]*?```/g, '') // Remove code blocks
+        .trim()
+    }
+
+    // Clean all text fields in the course structure
+    if (courseStructure.course) {
+      if (courseStructure.course.description) {
+        courseStructure.course.description = removeMarkdown(courseStructure.course.description)
+      }
+      if (courseStructure.course.overview) {
+        courseStructure.course.overview = removeMarkdown(courseStructure.course.overview)
+      }
+      if (Array.isArray(courseStructure.course.learningObjectives)) {
+        courseStructure.course.learningObjectives = courseStructure.course.learningObjectives.map(removeMarkdown)
+      }
+      if (Array.isArray(courseStructure.course.targetAudience)) {
+        courseStructure.course.targetAudience = courseStructure.course.targetAudience.map(removeMarkdown)
+      }
+      if (Array.isArray(courseStructure.course.requirements)) {
+        courseStructure.course.requirements = courseStructure.course.requirements.map(removeMarkdown)
+      }
+      if (Array.isArray(courseStructure.course.materialsIncluded)) {
+        courseStructure.course.materialsIncluded = courseStructure.course.materialsIncluded.map(removeMarkdown)
+      }
+    }
+
+    // Clean topics, lessons, and quiz content
+    if (Array.isArray(courseStructure.topics)) {
+      courseStructure.topics = courseStructure.topics.map((topic: any) => {
+        if (topic.title) topic.title = removeMarkdown(topic.title)
+        if (topic.summary) topic.summary = removeMarkdown(topic.summary)
+        
+        if (Array.isArray(topic.lessons)) {
+          topic.lessons = topic.lessons.map((lesson: any) => {
+            if (lesson.title) lesson.title = removeMarkdown(lesson.title)
+            if (lesson.content) lesson.content = removeMarkdown(lesson.content)
+            if (lesson.imageDescription) lesson.imageDescription = removeMarkdown(lesson.imageDescription)
+            return lesson
+          })
+        }
+        
+        if (topic.quiz) {
+          if (topic.quiz.title) topic.quiz.title = removeMarkdown(topic.quiz.title)
+          if (topic.quiz.description) topic.quiz.description = removeMarkdown(topic.quiz.description)
+          
+          if (Array.isArray(topic.quiz.questions)) {
+            topic.quiz.questions = topic.quiz.questions.map((question: any) => {
+              if (question.question) question.question = removeMarkdown(question.question)
+              if (question.explanation) question.explanation = removeMarkdown(question.explanation)
+              if (Array.isArray(question.options)) {
+                question.options = question.options.map(removeMarkdown)
+              }
+              if (question.correctAnswer && typeof question.correctAnswer === 'string') {
+                question.correctAnswer = removeMarkdown(question.correctAnswer)
+              }
+              return question
+            })
+          }
+        }
+        
+        return topic
+      })
     }
 
     const statistics = {
@@ -348,11 +457,352 @@ IMPORTANT REQUIREMENTS:
   }
 }
 
-export async function createCourseInTutorLMS(courseStructure: any, shouldGenerateImages: boolean = true) {
+// Generate large courses in multiple API calls with linear progression
+async function generateCourseInBatches(params: {
+  courseData: any
+  content: any
+  numberOfTopics: number
+  lessonsPerTopic: number
+  totalLessons: number
+  totalQuizzes: number
+  openai: OpenAI
+  contentText: string
+  mappedDifficulty: string
+}) {
+  const {
+    courseData,
+    content,
+    numberOfTopics,
+    lessonsPerTopic,
+    totalLessons,
+    totalQuizzes,
+    openai,
+    contentText,
+    mappedDifficulty
+  } = params
+
+  try {
+    console.log('🔄 Starting multi-call course generation...')
+    
+    // Step 1: Generate course metadata and topic outline (foundation)
+    console.log('📋 Step 1/3: Generating course metadata and topic outline...')
+    const metadataResult = await generateCourseMetadata({
+      courseData,
+      contentText,
+      mappedDifficulty,
+      numberOfTopics,
+      lessonsPerTopic,
+      openai
+    })
+
+    if (!metadataResult.success) {
+      return metadataResult
+    }
+
+    const { courseMetadata, topicOutline } = metadataResult
+
+    // Step 2: Generate topics in batches (with linear progression context)
+    console.log(`📚 Step 2/3: Generating ${numberOfTopics} topics in batches...`)
+    const topicsPerBatch = 3 // Generate 3 topics per API call for safety
+    const batches: number[][] = []
+    
+    for (let i = 0; i < numberOfTopics; i += topicsPerBatch) {
+      batches.push(
+        Array.from({ length: Math.min(topicsPerBatch, numberOfTopics - i) }, (_, j) => i + j + 1)
+      )
+    }
+
+    console.log(`📦 Splitting into ${batches.length} batches: ${batches.map(b => `Topics ${b[0]}-${b[b.length-1]}`).join(', ')}`)
+
+    const allTopics: any[] = []
+    
+    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+      const batch = batches[batchIndex]
+      const topicNumbers = batch
+      const isFirstBatch = batchIndex === 0
+      const isLastBatch = batchIndex === batches.length - 1
+      
+      console.log(`\n🔄 Generating batch ${batchIndex + 1}/${batches.length} (Topics ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]})...`)
+      
+      // Provide context about previous topics for linear progression
+      const previousTopicsContext = allTopics.length > 0
+        ? `\n\nPREVIOUSLY GENERATED TOPICS (for reference and linear progression):\n${allTopics.map((t, idx) => 
+            `Topic ${idx + 1}: ${t.title}\nSummary: ${t.summary}\nLessons: ${t.lessons.map((l: any) => l.title).join(', ')}`
+          ).join('\n\n')}\n\nIMPORTANT: The topics you generate should build upon and progress logically from the topics above.`
+        : ''
+
+      const batchResult = await generateTopicBatch({
+        courseData,
+        contentText,
+        mappedDifficulty,
+        topicNumbers,
+        topicOutline,
+        lessonsPerTopic,
+        openai,
+        previousTopicsContext,
+        isFirstBatch,
+        isLastBatch,
+        totalTopics: numberOfTopics
+      })
+
+      if (!batchResult.success) {
+        return batchResult
+      }
+
+      allTopics.push(...batchResult.topics)
+      console.log(`✅ Batch ${batchIndex + 1} complete: Generated ${batchResult.topics.length} topics`)
+    }
+
+    // Step 3: Assemble complete course structure
+    console.log('\n🔗 Step 3/3: Assembling complete course structure...')
+    
+    const completeCourseStructure = {
+      course: {
+        ...courseMetadata,
+        totalTopics: numberOfTopics,
+        totalLessons: totalLessons,
+        lessonsPerTopic: lessonsPerTopic,
+        totalQuizzes: totalQuizzes
+      },
+      topics: allTopics
+    }
+
+    const statistics = {
+      totalTopics: completeCourseStructure.topics.length,
+      totalLessons: completeCourseStructure.topics.reduce((sum: number, topic: any) => sum + topic.lessons.length, 0),
+      totalQuizzes: completeCourseStructure.topics.filter((topic: any) => topic.quiz).length,
+      totalQuestions: completeCourseStructure.topics.reduce((sum: number, topic: any) => sum + (topic.quiz?.questions?.length || 0), 0),
+      totalTags: completeCourseStructure.course.tags?.length || 0
+    }
+
+    console.log(`✅ Multi-call generation complete: ${statistics.totalTopics} topics, ${statistics.totalLessons} lessons, ${statistics.totalQuizzes} quizzes`)
+
+    return {
+      success: true,
+      courseStructure: completeCourseStructure,
+      statistics: statistics
+    }
+
+  } catch (error: any) {
+    console.error('Multi-call course generation error:', error)
+    return {
+      success: false,
+      message: 'Failed to generate course in batches',
+      error: error.message || error.toString()
+    }
+  }
+}
+
+// Generate course metadata and topic outline (foundation for linear progression)
+async function generateCourseMetadata(params: {
+  courseData: any
+  contentText: string
+  mappedDifficulty: string
+  numberOfTopics: number
+  lessonsPerTopic: number
+  openai: OpenAI
+}) {
+  const { courseData, contentText, mappedDifficulty, numberOfTopics, lessonsPerTopic, openai } = params
+
+  const systemPrompt = `You are an expert course designer. Generate ONLY the course metadata and a logical topic outline that ensures linear progression and learning flow.
+
+Create a comprehensive course structure with:
+1. Detailed course overview
+2. Learning objectives (5-7)
+3. Target audience (4-5 types)
+4. Course requirements
+5. Course materials
+6. 10 keyword tags
+7. A logical topic outline with ${numberOfTopics} topics that build upon each other progressively
+
+The topic outline should show:
+- Topic titles in logical learning order
+- Brief summaries showing how each topic builds on previous ones
+- Learning progression from foundational concepts to advanced applications`
+
+  const userMessage = `Course: "${courseData.title}"
+Description: "${courseData.description}"
+Difficulty: ${mappedDifficulty}
+
+Training Materials:
+${contentText.substring(0, 5000)}...
+
+Generate course metadata and a ${numberOfTopics}-topic outline with logical progression. Return JSON:
+{
+  "course": {
+    "title": "${courseData.title}",
+    "description": "${courseData.description}",
+    "difficulty": "${mappedDifficulty}",
+    "overview": "...",
+    "learningObjectives": ["..."],
+    "targetAudience": ["..."],
+    "requirements": ["..."],
+    "materialsIncluded": ["..."],
+    "tags": ["...", ...10 tags]
+  },
+  "topicOutline": [
+    {
+      "number": 1,
+      "title": "Topic 1 Title",
+      "summary": "Brief summary showing foundational concepts",
+      "learningFocus": "What students will learn in this topic"
+    },
+    ...${numberOfTopics} topics total, each building on previous
+  ]
+}`
+
+  try {
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4.1",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMessage }
+      ],
+      max_tokens: 4096, // Metadata is smaller
+      temperature: 0.7,
+      response_format: { type: "json_object" }
+    })
+
+    const result = JSON.parse(completion.choices[0]?.message?.content || '{}')
+    
+    return {
+      success: true,
+      courseMetadata: result.course,
+      topicOutline: result.topicOutline || []
+    }
+  } catch (error: any) {
+    return {
+      success: false,
+      message: 'Failed to generate course metadata',
+      error: error.message
+    }
+  }
+}
+
+// Generate a batch of topics with lessons and quizzes
+async function generateTopicBatch(params: {
+  courseData: any
+  contentText: string
+  mappedDifficulty: string
+  topicNumbers: number[]
+  topicOutline: any[]
+  lessonsPerTopic: number
+  openai: OpenAI
+  previousTopicsContext: string
+  isFirstBatch: boolean
+  isLastBatch: boolean
+  totalTopics: number
+}) {
+  const {
+    courseData,
+    contentText,
+    mappedDifficulty,
+    topicNumbers,
+    topicOutline,
+    lessonsPerTopic,
+    openai,
+    previousTopicsContext,
+    isFirstBatch,
+    isLastBatch,
+    totalTopics
+  } = params
+
+  // Get topic outlines for this batch
+  const batchOutlines = topicOutline.filter((t: any) => topicNumbers.includes(t.number))
+
+  const systemPrompt = `You are an expert course designer. Generate topics with lessons and quizzes that follow logical linear progression.
+
+CRITICAL: Maintain linear progression:
+- Each topic should build upon previous topics
+- Lessons within a topic should progress from basic to advanced
+- Ensure continuity and logical flow throughout
+- Reference concepts from earlier topics when appropriate
+
+CRITICAL: DO NOT use ANY markdown formatting symbols (**, *, _, #, `, etc.) - write ONLY plain text without any formatting symbols
+- All text must be plain text only - no bold, italic, headers, code blocks, or any other markdown formatting`
+
+  const userMessage = `Course: "${courseData.title}"
+Description: "${courseData.description}"
+Difficulty: ${mappedDifficulty}
+
+${previousTopicsContext}
+
+TOPIC OUTLINE FOR THIS BATCH:
+${batchOutlines.map((t: any) => 
+  `Topic ${t.number}: ${t.title}\nSummary: ${t.summary}\nLearning Focus: ${t.learningFocus}`
+).join('\n\n')}
+
+Training Materials:
+${contentText.substring(0, 8000)}...
+
+Generate EXACTLY ${topicNumbers.length} topics (Topics ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]}) with:
+- ${lessonsPerTopic} lessons per topic (400-600 words each)
+- 1 quiz per topic (20 questions: 8 single_choice, 5 true_false, 4 multiple_choice, 3 open_ended)
+
+Return JSON:
+{
+  "topics": [
+    {
+      "id": "topic-${topicNumbers[0]}",
+      "title": "Topic Title",
+      "summary": "Topic summary",
+      "order": ${topicNumbers[0]},
+      "lessons": [
+        {
+          "id": "lesson-${topicNumbers[0]}-1",
+          "title": "Lesson Title",
+          "content": "400-600 words...",
+          "order": 1,
+          "imageDescription": "..."
+        }
+      ],
+      "quiz": {
+        "id": "quiz-${topicNumbers[0]}",
+        "title": "Quiz Title",
+        "description": "...",
+        "questions": [...20 questions]
+      }
+    }
+  ]
+}`
+
+  try {
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4.1",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMessage }
+      ],
+      max_tokens: 25000, // Enough for 3 topics with lessons and quizzes
+      temperature: 0.7,
+      response_format: { type: "json_object" }
+    })
+
+    const result = JSON.parse(completion.choices[0]?.message?.content || '{}')
+    
+    return {
+      success: true,
+      topics: result.topics || []
+    }
+  } catch (error: any) {
+    return {
+      success: false,
+      message: 'Failed to generate topic batch',
+      error: error.message
+    }
+  }
+}
+
+export async function createCourseInTutorLMS(
+  courseStructure: any, 
+  shouldGenerateImages: boolean = false,
+  shouldSearchImages: boolean = false
+) {
   try {
     logToFile('Creating course in Tutor LMS', { 
       title: courseStructure.course.title,
-      shouldGenerateImages: shouldGenerateImages
+      shouldGenerateImages: shouldGenerateImages,
+      shouldSearchImages: shouldSearchImages
     })
 
     const config = {
@@ -405,8 +855,8 @@ export async function createCourseInTutorLMS(courseStructure: any, shouldGenerat
     const courseId = courseResult.data || courseResult.id
     logToFile('✅ Created course with ID:', courseId)
 
-    // Step 1.5: Generate and set course featured image
-    logToFile('🔍 Image generation check:', { shouldGenerateImages, type: typeof shouldGenerateImages })
+    // Step 1.5: Generate or search for course featured image
+    logToFile('🔍 Image options check:', { shouldGenerateImages, shouldSearchImages })
     if (shouldGenerateImages === true) {
       logToFile('🎨 Generating course featured image...')
       
@@ -450,6 +900,39 @@ export async function createCourseInTutorLMS(courseStructure: any, shouldGenerat
             logToFile('⚠️ Failed to set course featured image:', { status: featuredResponse.status, error: errorText })
           }
         }
+      }
+    } else if (shouldSearchImages === true) {
+      // Search for existing image in WordPress media library
+      logToFile('🔍 Searching WordPress media library for course image...')
+      
+      const searchResult = await searchWordPressMedia({
+        searchText: `${courseStructure.course.title} ${courseStructure.course.description}`,
+        config: config
+      })
+      
+      if (searchResult.success && searchResult.mediaId) {
+        logToFile('✅ Found matching image in media library:', searchResult.mediaId)
+        
+        // Set as course featured image
+        const featuredResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/courses/${courseId}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            thumbnail_id: searchResult.mediaId
+          })
+        })
+        
+        if (featuredResponse.ok) {
+          logToFile('✅ Set course featured image from media library with media ID:', searchResult.mediaId)
+        } else {
+          const errorText = await featuredResponse.text()
+          logToFile('⚠️ Failed to set course featured image from media library:', { status: featuredResponse.status, error: errorText })
+        }
+      } else {
+        logToFile('⚠️ No matching image found in media library for course')
       }
     }
 
@@ -538,32 +1021,66 @@ export async function createCourseInTutorLMS(courseStructure: any, shouldGenerat
         
         logToFile('✅ Created lesson with ID:', lessonId)
         
-        // Generate and set lesson featured image
-        logToFile(`🎨 Generating lesson image for: ${lesson.title}`)
-        
-        const lessonImage = await generateFeaturedImage({
-          title: lesson.title,
-          description: lesson.imageDescription || lesson.title,
-          type: 'lesson',
-          lessonContent: lesson.content
-        })
-        
-        if (!lessonImage.success) {
-          logToFile(`⚠️ Lesson image generation failed for "${lesson.title}":`, lessonImage.error)
-        } else if (lessonImage.imageUrl) {
-          // Upload to WordPress
-          logToFile(`📤 Uploading lesson image to WordPress for: ${lesson.title}`)
-          const uploadResult = await uploadImageToWordPress({
-            imageUrl: lessonImage.imageUrl,
-            title: `${lesson.title} - Lesson Image`,
+        // Generate, search, or skip lesson featured image
+        if (shouldGenerateImages === true) {
+          logToFile(`🎨 Generating lesson image for: ${lesson.title}`)
+          
+          const lessonImage = await generateFeaturedImage({
+            title: lesson.title,
+            description: lesson.imageDescription || lesson.title,
+            type: 'lesson',
+            lessonContent: lesson.content
+          })
+          
+          if (!lessonImage.success) {
+            logToFile(`⚠️ Lesson image generation failed for "${lesson.title}":`, lessonImage.error)
+          } else if (lessonImage.imageUrl) {
+            // Upload to WordPress
+            logToFile(`📤 Uploading lesson image to WordPress for: ${lesson.title}`)
+            const uploadResult = await uploadImageToWordPress({
+              imageUrl: lessonImage.imageUrl,
+              title: `${lesson.title} - Lesson Image`,
+              config: config
+            })
+            
+            if (!uploadResult.success) {
+              logToFile(`⚠️ Lesson image upload failed for "${lesson.title}":`, uploadResult.error)
+            } else if (uploadResult.mediaId) {
+              // Set as lesson featured image (thumbnail_id)
+              logToFile(`🔗 Setting lesson featured image for: ${lesson.title}`)
+              const thumbnailResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/${lessonId}`, {
+                method: 'POST',
+                headers: {
+                  'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  thumbnail_id: uploadResult.mediaId
+                })
+              })
+              
+              if (thumbnailResponse.ok) {
+                logToFile(`✅ Set lesson featured image for "${lesson.title}" with media ID:`, uploadResult.mediaId)
+              } else {
+                const errorText = await thumbnailResponse.text()
+                logToFile(`⚠️ Failed to set lesson featured image for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
+              }
+            }
+          }
+        } else if (shouldSearchImages === true) {
+          // Search for existing image in WordPress media library for lesson
+          logToFile(`🔍 Searching WordPress media library for lesson image: ${lesson.title}`)
+          
+          const lessonSearchText = `${lesson.title} ${lesson.content?.substring(0, 200) || ''}`
+          const lessonSearchResult = await searchWordPressMedia({
+            searchText: lessonSearchText,
             config: config
           })
           
-          if (!uploadResult.success) {
-            logToFile(`⚠️ Lesson image upload failed for "${lesson.title}":`, uploadResult.error)
-          } else if (uploadResult.mediaId) {
-            // Set as lesson featured image (thumbnail_id)
-            logToFile(`🔗 Setting lesson featured image for: ${lesson.title}`)
+          if (lessonSearchResult.success && lessonSearchResult.mediaId) {
+            logToFile(`✅ Found matching image in media library for lesson: ${lesson.title}`, lessonSearchResult.mediaId)
+            
+            // Set as lesson featured image
             const thumbnailResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/${lessonId}`, {
               method: 'POST',
               headers: {
@@ -571,17 +1088,21 @@ export async function createCourseInTutorLMS(courseStructure: any, shouldGenerat
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({
-                thumbnail_id: uploadResult.mediaId
+                thumbnail_id: lessonSearchResult.mediaId
               })
             })
             
             if (thumbnailResponse.ok) {
-              logToFile(`✅ Set lesson featured image for "${lesson.title}" with media ID:`, uploadResult.mediaId)
+              logToFile(`✅ Set lesson featured image from media library for "${lesson.title}" with media ID:`, lessonSearchResult.mediaId)
             } else {
               const errorText = await thumbnailResponse.text()
-              logToFile(`⚠️ Failed to set lesson featured image for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
+              logToFile(`⚠️ Failed to set lesson featured image from media library for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
             }
+          } else {
+            logToFile(`⚠️ No matching image found in media library for lesson: ${lesson.title}`)
           }
+        } else {
+          logToFile(`⏭️ Skipping lesson image (images disabled) for: ${lesson.title}`)
         }
       }
 
@@ -714,6 +1235,158 @@ export async function createCourseInTutorLMS(courseStructure: any, shouldGenerat
     return {
       success: false,
       message: 'Failed to create course in Tutor LMS',
+      error: error.message
+    }
+  }
+}
+
+// Search WordPress media library for relevant images using keyword matching
+export async function searchWordPressMedia(params: {
+  searchText: string
+  config: any
+}) {
+  try {
+    logToFile('🔍 Searching WordPress media library:', { searchText: params.searchText.substring(0, 100) })
+    
+    const baseUrl = params.config.baseUrl.endsWith('/') ? params.config.baseUrl : `${params.config.baseUrl}/`
+    const wpUsername = process.env.WORDPRESS_USERNAME || ''
+    const wpAppPassword = process.env.WORDPRESS_APP_PASSWORD || ''
+    
+    if (!wpUsername || !wpAppPassword) {
+      logToFile('⚠️ WordPress credentials not configured for media search')
+      return {
+        success: false,
+        error: 'WordPress credentials not configured'
+      }
+    }
+    
+    // Fetch media from WordPress (fetch up to 300 images as mentioned)
+    // WordPress API allows max 100 per page, so we'll fetch multiple pages if needed
+    let allMediaItems: any[] = []
+    let page = 1
+    const perPage = 100
+    const maxPages = 3 // To get up to 300 images
+    
+    while (page <= maxPages) {
+      const mediaUrl = `${baseUrl}wp-json/wp/v2/media?per_page=${perPage}&page=${page}&orderby=date&order=desc`
+      
+      const pageResponse = await fetch(mediaUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Basic ${Buffer.from(`${wpUsername}:${wpAppPassword}`).toString('base64')}`,
+          'Content-Type': 'application/json'
+        }
+      })
+      
+      if (!pageResponse.ok) {
+        if (page === 1) {
+          // Only log error on first page
+          const errorText = await pageResponse.text()
+          logToFile('❌ Failed to fetch WordPress media:', { status: pageResponse.status, error: errorText })
+          return {
+            success: false,
+            error: `Failed to fetch media: ${pageResponse.status}`
+          }
+        }
+        break // No more pages
+      }
+      
+      const pageMediaItems: any[] = await pageResponse.json()
+      
+      if (pageMediaItems.length === 0) {
+        break // No more items
+      }
+      
+      allMediaItems = allMediaItems.concat(pageMediaItems)
+      
+      // If we got fewer items than per_page, we've reached the end
+      if (pageMediaItems.length < perPage) {
+        break
+      }
+      
+      page++
+    }
+    
+    const mediaItems = allMediaItems
+    logToFile(`📊 Fetched ${mediaItems.length} media items from WordPress`)
+    
+    if (mediaItems.length === 0) {
+      return {
+        success: false,
+        error: 'No media items found in WordPress library'
+      }
+    }
+    
+    // Extract keywords from search text (lowercase for matching)
+    const searchKeywords = params.searchText
+      .toLowerCase()
+      .replace(/[^\w\s]/g, ' ')
+      .split(/\s+/)
+      .filter(word => word.length > 3) // Filter out short words
+      .slice(0, 10) // Limit to top 10 keywords
+    
+    logToFile('🔑 Search keywords:', searchKeywords)
+    
+    // Score each media item based on keyword matching
+    const scoredMedia = mediaItems.map((media: any) => {
+      const title = (media.title?.rendered || media.title || '').toLowerCase()
+      const description = (media.description?.rendered || media.description || '').toLowerCase()
+      const caption = (media.caption?.rendered || media.caption || '').toLowerCase()
+      const altText = (media.alt_text || '').toLowerCase()
+      const filename = (media.source_url || '').toLowerCase()
+      
+      // Combine all text fields
+      const allText = `${title} ${description} ${caption} ${altText} ${filename}`
+      
+      // Calculate match score
+      let score = 0
+      for (const keyword of searchKeywords) {
+        // Exact matches get higher scores
+        if (title.includes(keyword)) score += 5
+        if (altText.includes(keyword)) score += 4
+        if (description.includes(keyword)) score += 3
+        if (caption.includes(keyword)) score += 2
+        if (filename.includes(keyword)) score += 1
+        if (allText.includes(keyword)) score += 1
+      }
+      
+      return {
+        media,
+        score,
+        mediaId: media.id
+      }
+    })
+    
+    // Sort by score (highest first) and get the best match
+    scoredMedia.sort((a, b) => b.score - a.score)
+    const bestMatch = scoredMedia[0]
+    
+    logToFile('🏆 Best media match:', {
+      mediaId: bestMatch.mediaId,
+      score: bestMatch.score,
+      title: bestMatch.media.title?.rendered || bestMatch.media.title
+    })
+    
+    // Only return if score is above threshold (at least 1 keyword match)
+    if (bestMatch.score > 0) {
+      return {
+        success: true,
+        mediaId: bestMatch.mediaId,
+        score: bestMatch.score,
+        url: bestMatch.media.source_url
+      }
+    } else {
+      logToFile('⚠️ No media items matched the search criteria')
+      return {
+        success: false,
+        error: 'No matching images found'
+      }
+    }
+    
+  } catch (error: any) {
+    logToFile('❌ Error searching WordPress media:', error.message)
+    return {
+      success: false,
       error: error.message
     }
   }

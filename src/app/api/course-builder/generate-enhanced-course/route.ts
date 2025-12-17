@@ -97,7 +97,10 @@ Generate content that is:
 - Based on the provided training materials
 - Appropriate for the specified difficulty level
 - Comprehensive and detailed
-- Industry-standard compliant`
+- Industry-standard compliant
+- CRITICAL: DO NOT use ANY markdown formatting symbols (**, *, _, #, `, etc.) - write ONLY plain text without any formatting symbols
+- All text must be plain text only - no bold, italic, headers, code blocks, or any other markdown formatting
+- Remove all markdown formatting from content (no **, no *, no #, etc.)`
 
     const userMessage = `Based on the course title "${courseData.title}" and description "${courseData.description}", create a complete course structure using the following training materials:
 
@@ -251,6 +254,84 @@ IMPORTANT REQUIREMENTS:
         message: 'Invalid course structure generated',
         courseStructure: courseStructure
       }, { status: 500 })
+    }
+
+    // Remove markdown formatting from all text content
+    const removeMarkdown = (text: string): string => {
+      if (!text || typeof text !== 'string') return text
+      // Remove all markdown formatting symbols
+      return text
+        .replace(/\*\*/g, '') // Remove ** (bold)
+        .replace(/\*([^*]+)\*/g, '$1') // Remove *text* (italic) but keep the text
+        .replace(/\*/g, '') // Remove any remaining single *
+        .replace(/#{1,6}\s/g, '') // Remove markdown headers
+        .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1') // Convert [text](url) to just text
+        .replace(/__/g, '') // Remove __ (bold alternative)
+        .replace(/_([^_]+)_/g, '$1') // Remove _text_ (italic) but keep the text
+        .replace(/_/g, '') // Remove any remaining single _
+        .replace(/`([^`]+)`/g, '$1') // Remove `code` but keep the text
+        .replace(/```[\s\S]*?```/g, '') // Remove code blocks
+        .trim()
+    }
+
+    // Clean all text fields in the course structure
+    if (courseStructure.course) {
+      if (courseStructure.course.description) {
+        courseStructure.course.description = removeMarkdown(courseStructure.course.description)
+      }
+      if (courseStructure.course.overview) {
+        courseStructure.course.overview = removeMarkdown(courseStructure.course.overview)
+      }
+      if (Array.isArray(courseStructure.course.learningObjectives)) {
+        courseStructure.course.learningObjectives = courseStructure.course.learningObjectives.map(removeMarkdown)
+      }
+      if (Array.isArray(courseStructure.course.targetAudience)) {
+        courseStructure.course.targetAudience = courseStructure.course.targetAudience.map(removeMarkdown)
+      }
+      if (Array.isArray(courseStructure.course.requirements)) {
+        courseStructure.course.requirements = courseStructure.course.requirements.map(removeMarkdown)
+      }
+      if (Array.isArray(courseStructure.course.materialsIncluded)) {
+        courseStructure.course.materialsIncluded = courseStructure.course.materialsIncluded.map(removeMarkdown)
+      }
+    }
+
+    // Clean topics, lessons, and quiz content
+    if (Array.isArray(courseStructure.topics)) {
+      courseStructure.topics = courseStructure.topics.map((topic: any) => {
+        if (topic.title) topic.title = removeMarkdown(topic.title)
+        if (topic.summary) topic.summary = removeMarkdown(topic.summary)
+        
+        if (Array.isArray(topic.lessons)) {
+          topic.lessons = topic.lessons.map((lesson: any) => {
+            if (lesson.title) lesson.title = removeMarkdown(lesson.title)
+            if (lesson.content) lesson.content = removeMarkdown(lesson.content)
+            if (lesson.imageDescription) lesson.imageDescription = removeMarkdown(lesson.imageDescription)
+            return lesson
+          })
+        }
+        
+        if (topic.quiz) {
+          if (topic.quiz.title) topic.quiz.title = removeMarkdown(topic.quiz.title)
+          if (topic.quiz.description) topic.quiz.description = removeMarkdown(topic.quiz.description)
+          
+          if (Array.isArray(topic.quiz.questions)) {
+            topic.quiz.questions = topic.quiz.questions.map((question: any) => {
+              if (question.question) question.question = removeMarkdown(question.question)
+              if (question.explanation) question.explanation = removeMarkdown(question.explanation)
+              if (Array.isArray(question.options)) {
+                question.options = question.options.map(removeMarkdown)
+              }
+              if (question.correctAnswer && typeof question.correctAnswer === 'string') {
+                question.correctAnswer = removeMarkdown(question.correctAnswer)
+              }
+              return question
+            })
+          }
+        }
+        
+        return topic
+      })
     }
 
     // Calculate statistics
