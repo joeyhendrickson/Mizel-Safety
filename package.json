@@ -17,6 +17,7 @@
     "next": "^15.5.9",
     "nodemailer": "^7.0.3",
     "openai": "^6.1.0",
+    "pptxgenjs": "^4.0.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
