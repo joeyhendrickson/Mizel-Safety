@@ -33,6 +33,21 @@ export default function CourseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Set canonical URL for course detail page
+  useEffect(() => {
+    if (typeof window !== 'undefined' && params.slug) {
+      const baseUrl = window.location.origin
+      const canonicalUrl = `${baseUrl}/course/${params.slug}`
+      let canonicalLink = document.querySelector('link[rel="canonical"]')
+      if (!canonicalLink) {
+        canonicalLink = document.createElement('link')
+        canonicalLink.setAttribute('rel', 'canonical')
+        document.head.appendChild(canonicalLink)
+      }
+      canonicalLink.setAttribute('href', canonicalUrl)
+    }
+  }, [params.slug])
+
   useEffect(() => {
     if (params.slug) {
       fetchCourse(params.slug as string);
@@ -64,7 +79,7 @@ export default function CourseDetailPage() {
 
   const handleAddToCart = () => {
     if (course) {
-      // Add course to cart - we'll need to update the cart context for courses
+      // Add course to cart
       addToCart({
         courseId: course.id,
         courseTitle: course.title,
@@ -75,8 +90,8 @@ export default function CourseDetailPage() {
         courseCategory: course.category
       });
       
-      // Navigate to cart
-      router.push('/cart');
+      // Show success message (cart page removed - course is in cart for future checkout implementation)
+      alert('Course added to cart!');
     }
   };
 

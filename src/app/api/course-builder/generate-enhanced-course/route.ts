@@ -211,15 +211,32 @@ IMPORTANT REQUIREMENTS:
 
     console.log('Calling OpenAI API for enhanced course generation...')
     
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4.1-mini",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage }
-      ],
-      max_tokens: 16000, // Increased for larger courses
-      temperature: 0.7
-    })
+    let completion
+    try {
+      completion = await openai.chat.completions.create({
+        model: "gpt-5.1",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userMessage }
+        ],
+        temperature: 0.7
+      })
+    } catch (modelError: any) {
+      if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
+        console.log(`gpt-5.1 not available, trying gpt-4.1-mini...`)
+        completion = await openai.chat.completions.create({
+          model: "gpt-4.1-mini",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userMessage }
+          ],
+          max_tokens: 16000, // Increased for larger courses
+          temperature: 0.7
+        })
+      } else {
+        throw modelError
+      }
+    }
 
     console.log('OpenAI API call completed')
 

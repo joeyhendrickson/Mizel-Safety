@@ -527,7 +527,7 @@ IMPORTANT: Use ONLY the lesson content provided above. Do not add external infor
           try {
             console.log(`Generating slide for lesson: ${lessonTitle}`)
             
-            // Try gpt-4.1-mini first, fallback to gpt-4o-mini if not available
+            // Try gpt-4.1-mini first, fallback to gpt-5.1 if not available
             let completion
             try {
               completion = await openai.chat.completions.create({
@@ -541,16 +541,15 @@ IMPORTANT: Use ONLY the lesson content provided above. Do not add external infor
                 response_format: { type: "json_object" }
               })
             } catch (modelError: any) {
-              // If gpt-4.1-mini fails, try gpt-4o-mini as fallback
+              // If gpt-4.1-mini fails, try gpt-5.1 as fallback
               if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
-                console.log(`gpt-4.1-mini not available, trying gpt-4o-mini...`)
+                console.log(`gpt-4.1-mini not available, trying gpt-5.1...`)
                 completion = await openai.chat.completions.create({
-                  model: "gpt-4o-mini",
+                  model: "gpt-5.1",
                   messages: [
                     { role: "system", content: systemPrompt },
                     { role: "user", content: userMessage }
                   ],
-                  max_tokens: 1000,
                   temperature: 0.7,
                   response_format: { type: "json_object" }
                 })
@@ -684,14 +683,13 @@ IMPORTANT: Use ONLY the quiz information provided above.`
               })
             } catch (modelError: any) {
               if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
-                console.log(`gpt-4.1-mini not available, trying gpt-4o-mini...`)
+                console.log(`gpt-4.1-mini not available, trying gpt-5.1...`)
                 completion = await openai.chat.completions.create({
-                  model: "gpt-4o-mini",
+                  model: "gpt-5.1",
                   messages: [
                     { role: "system", content: quizSystemPrompt },
                     { role: "user", content: quizUserMessage }
                   ],
-                  max_tokens: 1000,
                   temperature: 0.7,
                   response_format: { type: "json_object" }
                 })

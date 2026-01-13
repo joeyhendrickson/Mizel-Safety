@@ -42,6 +42,21 @@ export default function BlogPage() {
     message: ''
   })
 
+  // Set canonical URL for blog listing (base URL without query parameters)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const baseUrl = window.location.origin
+      const canonicalUrl = `${baseUrl}/blog`
+      let canonicalLink = document.querySelector('link[rel="canonical"]')
+      if (!canonicalLink) {
+        canonicalLink = document.createElement('link')
+        canonicalLink.setAttribute('rel', 'canonical')
+        document.head.appendChild(canonicalLink)
+      }
+      canonicalLink.setAttribute('href', canonicalUrl)
+    }
+  }, [])
+
   useEffect(() => {
     fetchBlogData()
   }, [])
@@ -123,6 +138,37 @@ export default function BlogPage() {
       month: 'long',
       day: 'numeric'
     })
+  }
+
+  // Remove markdown formatting symbols from text
+  const removeMarkdown = (text: string): string => {
+    if (!text) return ''
+    
+    return text
+      // Remove markdown headings (###, ##, #)
+      .replace(/^#{1,6}\s+/gm, '')
+      // Remove bold/italic markers (**text**, *text*, __text__, _text_)
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/_([^_]+)_/g, '$1')
+      // Remove code blocks (```code```, `code`)
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/`([^`]+)`/g, '$1')
+      // Remove links [text](url)
+      .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1')
+      // Remove images ![alt](url)
+      .replace(/!\[([^\]]*)\]\([^\)]+\)/g, '')
+      // Remove horizontal rules (---, ***)
+      .replace(/^[-*]{3,}$/gm, '')
+      // Remove blockquotes (>)
+      .replace(/^>\s+/gm, '')
+      // Remove list markers (-, *, +, 1., etc.)
+      .replace(/^[\s]*[-*+]\s+/gm, '')
+      .replace(/^[\s]*\d+\.\s+/gm, '')
+      // Clean up extra whitespace
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
   }
 
   if (loading) {
@@ -217,7 +263,7 @@ export default function BlogPage() {
                       </h2>
                       
                       <p className="text-xl text-gray-600 mb-4 line-clamp-3">
-                        {post.excerpt}
+                        {removeMarkdown(post.excerpt)}
                       </p>
                       
                       <div className="flex flex-wrap gap-2 mb-4">

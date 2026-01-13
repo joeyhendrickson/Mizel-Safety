@@ -4,11 +4,11 @@ import { supabase } from '@/lib/supabaseClient'
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { artistId, sessionId, pageLoadTime } = body
+    const { page_url, page_title, page_type, session_id, referrer } = body
 
-    if (!artistId) {
+    if (!page_url) {
       return NextResponse.json(
-        { success: false, message: 'Artist ID is required' },
+        { success: false, message: 'Page URL is required' },
         { status: 400 }
       )
     }
@@ -17,48 +17,39 @@ export async function POST(request: NextRequest) {
     const forwarded = request.headers.get('x-forwarded-for')
     const ip = forwarded ? forwarded.split(',')[0] : request.headers.get('x-real-ip') || 'unknown'
     const userAgent = request.headers.get('user-agent') || 'unknown'
-    const referrer = request.headers.get('referer') || ''
+    const referrerHeader = request.headers.get('referer') || referrer || ''
+
+    // Get user ID if authenticated (optional)
+    let userId = null
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      userId = user?.id || null
+    } catch (authError) {
+      // User not authenticated, continue without user ID
+    }
 
     // Record page view
     const { error: pageViewError } = await supabase
-      .from('artist_page_views')
+      .from('page_views')
       .insert({
-        artist_id: artistId,
-        visitor_ip: ip,
+        page_url: page_url,
+        page_title: page_title || null,
+        page_type: page_type || null,
+        user_id: userId,
+        session_id: session_id || null,
+        ip_address: ip,
         user_agent: userAgent,
-        referrer: referrer,
-        session_id: sessionId,
-        page_load_time_ms: pageLoadTime || 0
+        referrer: referrerHeader
       })
 
     if (pageViewError) {
       console.error('Error recording page view:', pageViewError)
-    }
-
-    // Create or update visitor session
-    if (sessionId) {
-      const { data: existingSession } = await supabase
-        .from('visitor_sessions')
-        .select('id')
-        .eq('session_id', sessionId)
-        .eq('artist_id', artistId)
-        .single()
-
-      if (!existingSession) {
-        // Create new session
-        const { error: sessionError } = await supabase
-          .from('visitor_sessions')
-          .insert({
-            artist_id: artistId,
-            session_id: sessionId,
-            visitor_ip: ip,
-            start_time: new Date().toISOString()
-          })
-
-        if (sessionError) {
-          console.error('Error creating session:', sessionError)
-        }
-      }
+      // Don't fail the request if analytics fails
+      return NextResponse.json({ 
+        success: false, 
+        message: 'Failed to record page view',
+        error: pageViewError.message 
+      }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })

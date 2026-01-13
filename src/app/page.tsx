@@ -5,7 +5,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
 import Navbar from '@/components/Navbar'
-import { useCart } from '@/context/CartContext'
 import SafetyTrainingHowItWorks from '@/components/SafetyTrainingHowItWorks'
 import { useChatbot } from '@/context/ChatbotContext'
 
@@ -217,8 +216,75 @@ export default function Home() {
           </section>
         )}
 
-        {/* Top Requested Safety Training Courses */}
+        {/* Why Choose Mizel Safety Consulting Section */}
         <section className="py-16 bg-gray-50">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <h2 className="text-4xl font-bold text-gray-900 mb-4">Why Choose Mizel Safety Consulting?</h2>
+              <p className="text-lg text-gray-600 max-w-3xl mx-auto">
+                Since 2020, Mizel Safety Consulting has helped 1,000+ professionals achieve their safety trainings. With over 50 specialized courses and certifications, we are your trusted partner for workplace safety compliance.
+              </p>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+              {/* Experience Card */}
+              <div className="bg-white rounded-xl shadow-lg p-6 text-center hover:shadow-xl transition-shadow duration-300">
+                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Industry Best Practices</h3>
+                <p className="text-gray-600 mb-4">Delivering comprehensive OSHA training and safety compliance solutions</p>
+                <div className="text-4xl font-bold text-blue-600">50+</div>
+                <div className="text-sm text-gray-500">Years Experience</div>
+        </div>
+        
+              {/* Digital Learning Card */}
+              <div className="bg-white rounded-xl shadow-lg p-6 text-center hover:shadow-xl transition-shadow duration-300">
+                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Multi-User Platform</h3>
+                <p className="text-gray-600 mb-4">Advanced User Experience</p>
+                <div className="text-4xl font-bold text-blue-600">100%</div>
+                <div className="text-sm text-gray-500">User Ready</div>
+      </div>
+
+              {/* Flexible Delivery Card */}
+              <div className="bg-white rounded-xl shadow-lg p-6 text-center hover:shadow-xl transition-shadow duration-300">
+                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Flexible Delivery</h3>
+                <p className="text-gray-600 mb-4">Digital self-paced courses or on-site training at your facility</p>
+                <div className="text-4xl font-bold text-blue-600">2</div>
+                <div className="text-sm text-gray-500">Delivery Options</div>
+              </div>
+
+              {/* AI Powered Card */}
+              <div className="bg-white rounded-xl shadow-lg p-6 text-center hover:shadow-xl transition-shadow duration-300 cursor-pointer" onClick={() => setIsChatbotOpen(true)}>
+                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 3L2 8v6c0 1.1.9 2 2 2h1v4c0 .55.45 1 1 1h8c.55 0 1-.45 1-1v-4h1c1.1 0 2-.9 2-2V8l-10-5zM12 7c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm-4 6c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm8 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/>
+                    <path d="M8 14h8v2H8v-2zm0-4h8v2H8v-2z" fill="currentColor"/>
+                  </svg>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Support</h3>
+                <p className="text-gray-600 mb-4">Powered by advanced technology and deep knowledge base, get instant answers about OSHA regulations, courses, and trainings.</p>
+                <div className="text-4xl font-bold text-blue-600">24/7</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Top Requested Safety Training Courses */}
+        <section className="py-16 bg-white">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <h2 className="text-4xl font-bold text-gray-900 mb-4">Top Requested Safety Training Courses</h2>
@@ -297,172 +363,6 @@ export default function Home() {
 
         {/* How It Works Section */}
         <SafetyTrainingHowItWorks />
-
-        {/* Why Choose Mizel Safety Consulting Section */}
-        <section className="py-16 bg-gray-50">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-12">
-              <h2 className="text-4xl font-bold text-gray-900 mb-4">Why Choose Mizel Safety Consulting?</h2>
-              <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-                Since 2020, Mizel Safety Consulting has helped 1,000+ professionals achieve their safety trainings. With over 50 specialized courses and certifications, we are your trusted partner for workplace safety compliance.
-              </p>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-              {/* Experience Card */}
-              <div className="bg-white rounded-xl shadow-lg p-6 text-center hover:shadow-xl transition-shadow duration-300">
-                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">Industry Best Practices</h3>
-                <p className="text-gray-600 mb-4">Delivering comprehensive OSHA training and safety compliance solutions</p>
-                <div className="text-4xl font-bold text-blue-600">50+</div>
-                <div className="text-sm text-gray-500">Years Experience</div>
-        </div>
-        
-              {/* Digital Learning Card */}
-              <div className="bg-white rounded-xl shadow-lg p-6 text-center hover:shadow-xl transition-shadow duration-300">
-                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">Multi-User Platform</h3>
-                <p className="text-gray-600 mb-4">Advanced User Experience</p>
-                <div className="text-4xl font-bold text-blue-600">100%</div>
-                <div className="text-sm text-gray-500">User Ready</div>
-      </div>
-
-              {/* Flexible Delivery Card */}
-              <div className="bg-white rounded-xl shadow-lg p-6 text-center hover:shadow-xl transition-shadow duration-300">
-                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">Flexible Delivery</h3>
-                <p className="text-gray-600 mb-4">Digital self-paced courses or on-site training at your facility</p>
-                <div className="text-4xl font-bold text-blue-600">2</div>
-                <div className="text-sm text-gray-500">Delivery Options</div>
-              </div>
-
-              {/* AI Powered Card */}
-              <div className="bg-white rounded-xl shadow-lg p-6 text-center hover:shadow-xl transition-shadow duration-300 cursor-pointer" onClick={() => setIsChatbotOpen(true)}>
-                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M12 3L2 8v6c0 1.1.9 2 2 2h1v4c0 .55.45 1 1 1h8c.55 0 1-.45 1-1v-4h1c1.1 0 2-.9 2-2V8l-10-5zM12 7c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm-4 6c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm8 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/>
-                    <path d="M8 14h8v2H8v-2zm0-4h8v2H8v-2z" fill="currentColor"/>
-                  </svg>
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">Support</h3>
-                <p className="text-gray-600 mb-4">Powered by advanced technology and deep knowledge base, get instant answers about OSHA regulations, courses, and trainings.</p>
-                <div className="text-4xl font-bold text-blue-600">24/7</div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Looking for Other Industry Courses Section */}
-        <section className="py-16 bg-white">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-12">
-              <h2 className="text-4xl font-bold text-gray-900 mb-4">Looking for Other Industry Courses?</h2>
-              <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-                Explore our comprehensive range of safety training programs across different industries and specializations.
-              </p>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {[
-                { 
-                  name: 'Construction Safety', 
-                  gradient: 'from-orange-500 to-red-600',
-                  icon: '🏗️',
-                  courses: ['OSHA 30-Hour Construction', 'Scaffold Safety', 'Fall Protection', 'Excavation Safety'] 
-                },
-                { 
-                  name: 'Environmental Safety', 
-                  gradient: 'from-green-500 to-emerald-600',
-                  icon: '🌱',
-                  courses: ['HAZWOPER 40-Hour', 'Environmental Compliance', 'Waste Management', 'Spill Response'] 
-                },
-                { 
-                  name: 'General Industry', 
-                  gradient: 'from-blue-500 to-indigo-600',
-                  icon: '🏭',
-                  courses: ['OSHA 10-Hour General', 'Workplace Safety', 'Emergency Response', 'Safety Management'] 
-                },
-                { 
-                  name: 'Healthcare Safety', 
-                  gradient: 'from-pink-500 to-rose-600',
-                  icon: '🏥',
-                  courses: ['Bloodborne Pathogens', 'Infection Control', 'Healthcare Ergonomics', 'Patient Safety'] 
-                },
-                { 
-                  name: 'Manufacturing', 
-                  gradient: 'from-purple-500 to-violet-600',
-                  icon: '⚙️',
-                  courses: ['Machine Safety', 'Chemical Safety', 'Quality Control', 'Process Safety'] 
-                },
-                { 
-                  name: 'Specialized Training', 
-                  gradient: 'from-teal-500 to-cyan-600',
-                  icon: '🎯',
-                  courses: ['Confined Space Entry', 'Lockout/Tagout', 'Respiratory Protection', 'Hearing Conservation'] 
-                }
-              ].map((category, index) => (
-                <div key={index} className="group relative bg-white rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-300 overflow-hidden border border-gray-100 hover:-translate-y-1">
-                  {/* Header with gradient */}
-                  <div className={`h-24 bg-gradient-to-r ${category.gradient} relative overflow-hidden`}>
-                    <div className="absolute inset-0 bg-black/10"></div>
-                    <div className="relative h-full flex items-center justify-center">
-                      <div className="text-center text-white">
-                        <div className="text-3xl mb-1">{category.icon}</div>
-                        <h3 className="text-lg font-semibold tracking-wide">{category.name}</h3>
-                      </div>
-                    </div>
-                    {/* Subtle pattern overlay */}
-                    <div className="absolute inset-0 opacity-10">
-                      <div className="absolute inset-0" style={{
-                        backgroundImage: `radial-gradient(circle at 25% 25%, white 2px, transparent 2px)`,
-                        backgroundSize: '20px 20px'
-                      }}></div>
-                    </div>
-                  </div>
-                  
-                  {/* Content area */}
-                  <div className="p-6">
-                    <ul className="space-y-3 mb-6">
-                      {category.courses.map((course, courseIndex) => (
-                        <li key={courseIndex} className="flex items-start group/item">
-                          <div className="flex-shrink-0 w-2 h-2 bg-gradient-to-r from-gray-300 to-gray-400 rounded-full mt-2 mr-3 group-hover/item:from-blue-500 group-hover/item:to-blue-600 transition-all duration-200"></div>
-                          <span className="text-gray-700 text-sm leading-relaxed group-hover/item:text-gray-900 transition-colors duration-200">{course}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    
-                    {/* CTA Button */}
-                    <button className="w-full group/btn relative overflow-hidden bg-gradient-to-r from-gray-50 to-gray-100 hover:from-gray-100 hover:to-gray-200 text-gray-800 font-medium py-3 px-4 rounded-xl border border-gray-200 hover:border-gray-300 transition-all duration-300 hover:shadow-md">
-                      <span className="relative z-10 flex items-center justify-center">
-                        View All {category.name}
-                        <svg className="ml-2 w-4 h-4 group-hover/btn:translate-x-1 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                        </svg>
-                      </span>
-                      <div className="absolute inset-0 bg-gradient-to-r from-blue-500/5 to-indigo-500/5 opacity-0 group-hover/btn:opacity-100 transition-opacity duration-300"></div>
-                    </button>
-                  </div>
-                  
-                  {/* Subtle border accent */}
-                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-gray-200 to-transparent"></div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
 
         {/* Contact Form Section */}
         {showContactForm && (

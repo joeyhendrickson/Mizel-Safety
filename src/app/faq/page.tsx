@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useChatbot } from '@/context/ChatbotContext';
 
@@ -8,6 +8,25 @@ interface FAQItem {
   question: string;
   answer: string;
   category: string;
+}
+
+type Course = {
+  id: string
+  title: string
+  description: string
+  short_description: string
+  category: string
+  subcategory: string
+  duration_hours: number
+  price: number
+  certification_type: string
+  difficulty_level: string
+  delivery_method: string[]
+  featured_image_url: string
+  slug: string
+  wordpressUrl?: string
+  enrollment_count: number
+  view_count: number
 }
 
 const faqData: FAQItem[] = [
@@ -129,8 +148,52 @@ export default function FAQPage() {
     message: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [coursesError, setCoursesError] = useState<string | null>(null);
   
   const { setIsChatbotOpen, setChatbotMode } = useChatbot();
+
+  // Set canonical URL for FAQ page
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const baseUrl = window.location.origin
+      const canonicalUrl = `${baseUrl}/faq`
+      let canonicalLink = document.querySelector('link[rel="canonical"]')
+      if (!canonicalLink) {
+        canonicalLink = document.createElement('link')
+        canonicalLink.setAttribute('rel', 'canonical')
+        document.head.appendChild(canonicalLink)
+      }
+      canonicalLink.setAttribute('href', canonicalUrl)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchCourses();
+  }, []);
+
+  const fetchCourses = async () => {
+    try {
+      const response = await fetch('/api/wordpress-courses');
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch courses: ${response.status}`);
+      }
+
+      const result = await response.json();
+      
+      if (result.success && result.courses) {
+        setCourses(result.courses);
+        setCoursesError(null);
+      } else {
+        throw new Error(result.message || 'Failed to fetch courses');
+      }
+    } catch (err: any) {
+      console.error('Error fetching courses from WordPress:', err);
+      setCoursesError('Failed to load courses. Please try again later.');
+      setCourses([]);
+    }
+  };
 
   const handleCategoryChange = (category: string) => {
     setSelectedCategory(category);
@@ -483,85 +546,81 @@ export default function FAQPage() {
         </section>
       )}
 
-      {/* Popular Training Topics */}
+      {/* Popular Training Courses */}
       <section className="py-16 bg-white">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold text-gray-900 mb-4">
-              Popular Trainings
-            </h2>
-            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-              Explore our most requested safety training programs
+            <h2 className="text-4xl font-bold text-gray-900 mb-4">Popular Training Courses</h2>
+            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+              Our most popular courses designed to meet your compliance requirements.
             </p>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            <Link href="/courses#osha" className="group">
-              <div className="bg-gray-50 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                <h3 className="text-3xl font-bold text-gray-900 mb-3 group-hover:text-blue-600">
-                  OSHA 10 & 30 Hour
-                </h3>
-                <p className="text-2xl text-gray-600">
-                  Essential construction and general industry safety training
-                </p>
-              </div>
-            </Link>
-            
-            <Link href="/courses#hazwoper" className="group">
-              <div className="bg-gray-50 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                <h3 className="text-3xl font-bold text-gray-900 mb-3 group-hover:text-blue-600">
-                  HAZWOPER Training
-                </h3>
-                <p className="text-2xl text-gray-600">
-                  Comprehensive hazardous waste operations and emergency response
-                </p>
-              </div>
-            </Link>
-            
-            <Link href="/courses#confined-space" className="group">
-              <div className="bg-gray-50 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                <h3 className="text-3xl font-bold text-gray-900 mb-3 group-hover:text-blue-600">
-                  Confined Space Entry
-                </h3>
-                <p className="text-2xl text-gray-600">
-                  Critical training for workers entering confined spaces
-                </p>
-              </div>
-            </Link>
-            
-            <Link href="/courses#fall-protection" className="group">
-              <div className="bg-gray-50 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                <h3 className="text-3xl font-bold text-gray-900 mb-3 group-hover:text-blue-600">
-                  Fall Protection
-                </h3>
-                <p className="text-2xl text-gray-600">
-                  Essential training for working at height safely
-                </p>
-              </div>
-            </Link>
-            
-            <Link href="/courses#lockout-tagout" className="group">
-              <div className="bg-gray-50 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                <h3 className="text-3xl font-bold text-gray-900 mb-3 group-hover:text-blue-600">
-                  Lockout/Tagout
-                </h3>
-                <p className="text-2xl text-gray-600">
-                  Control hazardous energy and prevent workplace injuries
-                </p>
-              </div>
-            </Link>
-            
-            <Link href="/courses#electrical-safety" className="group">
-              <div className="bg-gray-50 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                <h3 className="text-3xl font-bold text-gray-900 mb-3 group-hover:text-blue-600">
-                  Electrical Safety
-                </h3>
-                <p className="text-2xl text-gray-600">
-                  Protect workers from electrical hazards and arc flash
-                </p>
-              </div>
-            </Link>
-          </div>
+          {coursesError ? (
+            <div className="text-center py-12">
+              <p className="text-red-600 mb-4">Something went wrong! We're sorry, but something unexpected happened. Try again</p>
+              <button 
+                onClick={fetchCourses}
+                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {courses.map((course) => (
+                <div key={course.id} className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
+                  {course.featured_image_url && (
+                    <div className="h-48 bg-cover bg-center" style={{ backgroundImage: `url(${course.featured_image_url})` }}></div>
+                  )}
+                  <div className="p-6">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-medium text-blue-600 bg-blue-100 px-2 py-1 rounded-full">
+                        {course.category}
+                      </span>
+                      {course.enrollment_count > 100 && (
+                        <span className="text-sm font-medium text-green-600 bg-green-100 px-2 py-1 rounded-full">
+                          Popular
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-xl font-bold text-gray-900 mb-2">{course.title}</h3>
+                    <p className="text-sm text-gray-600 mb-4">{course.short_description}</p>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="text-2xl font-bold text-gray-900">${course.price}</div>
+                      <div className="text-sm text-gray-500">
+                        {course.duration_hours}h • {course.certification_type}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {course.delivery_method.map((method, index) => (
+                        <span key={index} className="text-xs font-medium text-gray-600 bg-gray-100 px-2 py-1 rounded-full">
+                          {method}
+                        </span>
+                      ))}
+                    </div>
+                    {course.wordpressUrl ? (
+                      <a
+                        href={course.wordpressUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block w-full bg-blue-600 text-white text-center font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
+                      >
+                        View Course
+                      </a>
+                    ) : (
+                      <Link
+                        href={`/course/${course.slug}`}
+                        className="block w-full bg-blue-600 text-white text-center font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
+                      >
+                        View Course
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

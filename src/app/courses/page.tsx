@@ -43,6 +43,21 @@ export default function CoursesPage() {
 
   const categories = ['All', 'Construction Safety', 'Environmental Safety', 'General Safety', 'Specialized Training'];
 
+  // Set canonical URL for courses listing (base URL without query parameters)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const baseUrl = window.location.origin
+      const canonicalUrl = `${baseUrl}/courses`
+      let canonicalLink = document.querySelector('link[rel="canonical"]')
+      if (!canonicalLink) {
+        canonicalLink = document.createElement('link')
+        canonicalLink.setAttribute('rel', 'canonical')
+        document.head.appendChild(canonicalLink)
+      }
+      canonicalLink.setAttribute('href', canonicalUrl)
+    }
+  }, [])
+
   useEffect(() => {
     fetchCourses();
   }, []);

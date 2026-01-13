@@ -5,6 +5,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { supabase } from '@/lib/supabaseClient'
 import { notFound } from 'next/navigation'
+import ArticleSchema from '@/components/SEO/ArticleSchema'
+import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema'
+import OrganizationSchema from '@/components/SEO/OrganizationSchema'
 
 type BlogPost = {
   id: string
@@ -25,6 +28,7 @@ type BlogPost = {
   seo_keywords: string[]
   view_count: number
   read_time_minutes: number
+  updated_at?: string
 }
 
 type BlogCategory = {
@@ -65,6 +69,36 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
   useEffect(() => {
     fetchBlogPost(params.slug)
   }, [params.slug])
+
+  // Update document title and meta tags when post loads
+  useEffect(() => {
+    if (post) {
+      // Update document title
+      document.title = `${post.seo_title || post.title} | Mizel Safety Consulting`
+      
+      // Update meta description
+      let metaDescription = document.querySelector('meta[name="description"]')
+      if (!metaDescription) {
+        metaDescription = document.createElement('meta')
+        metaDescription.setAttribute('name', 'description')
+        document.head.appendChild(metaDescription)
+      }
+      metaDescription.setAttribute('content', post.seo_description || post.excerpt)
+      
+      // Update canonical URL (clean URL without query parameters)
+      let canonicalLink = document.querySelector('link[rel="canonical"]')
+      if (!canonicalLink) {
+        canonicalLink = document.createElement('link')
+        canonicalLink.setAttribute('rel', 'canonical')
+        document.head.appendChild(canonicalLink)
+      }
+      // Use clean URL without query parameters or hash
+      const cleanUrl = typeof window !== 'undefined' 
+        ? `${window.location.origin}${window.location.pathname}`
+        : ''
+      canonicalLink.setAttribute('href', cleanUrl)
+    }
+  }, [post])
 
   const fetchBlogPost = async (slug: string) => {
     try {
@@ -145,6 +179,37 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
     })
   }
 
+  // Remove markdown formatting symbols from text
+  const removeMarkdown = (text: string): string => {
+    if (!text) return ''
+    
+    return text
+      // Remove markdown headings (###, ##, #)
+      .replace(/^#{1,6}\s+/gm, '')
+      // Remove bold/italic markers (**text**, *text*, __text__, _text_)
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/_([^_]+)_/g, '$1')
+      // Remove code blocks (```code```, `code`)
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/`([^`]+)`/g, '$1')
+      // Remove links [text](url)
+      .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1')
+      // Remove images ![alt](url)
+      .replace(/!\[([^\]]*)\]\([^\)]+\)/g, '')
+      // Remove horizontal rules (---, ***)
+      .replace(/^[-*]{3,}$/gm, '')
+      // Remove blockquotes (>)
+      .replace(/^>\s+/gm, '')
+      // Remove list markers (-, *, +, 1., etc.)
+      .replace(/^[\s]*[-*+]\s+/gm, '')
+      .replace(/^[\s]*\d+\.\s+/gm, '')
+      // Clean up extra whitespace
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 py-12">
@@ -162,22 +227,34 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
     notFound()
   }
 
+  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://mizelconsulting.com'
+  const postUrl = `${baseUrl}/blog/${post.slug}`
+  
+  // Create breadcrumb items
+  const breadcrumbItems = [
+    { name: 'Home', url: baseUrl },
+    { name: 'Blog', url: `${baseUrl}/blog` },
+    ...(category ? [{ name: category.name, url: `${baseUrl}/blog?category=${category.slug}` }] : []),
+    { name: post.title, url: postUrl }
+  ]
+
   return (
     <>
-      {/* SEO Meta Tags */}
-      <head>
-        <title>{post.seo_title || post.title} | Mizel Safety Consulting</title>
-        <meta name="description" content={post.seo_description || post.excerpt} />
-        <meta name="keywords" content={post.seo_keywords?.join(', ') || post.tags.join(', ')} />
-        <meta property="og:title" content={post.title} />
-        <meta property="og:description" content={post.excerpt} />
-        <meta property="og:image" content={post.featured_image_url} />
-        <meta property="og:type" content="article" />
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={post.title} />
-        <meta name="twitter:description" content={post.excerpt} />
-        <meta name="twitter:image" content={post.featured_image_url} />
-      </head>
+      {/* SEO Structured Data (JSON-LD) - Hidden div for schema markup */}
+      <div style={{ display: 'none' }}>
+        <ArticleSchema
+          title={post.seo_title || post.title}
+          description={post.seo_description || post.excerpt}
+          image={post.featured_image_url}
+          authorName={post.author_name}
+          publishedDate={post.published_at}
+          modifiedDate={post.updated_at}
+          url={postUrl}
+          category={category?.name}
+        />
+        <BreadcrumbSchema items={breadcrumbItems} />
+        <OrganizationSchema />
+      </div>
 
       <div className="min-h-screen bg-gray-50">
         {/* Breadcrumb */}
@@ -217,7 +294,7 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
 
               {/* Excerpt */}
               <p className="text-xl text-gray-600 mb-8 leading-relaxed">
-                {post.excerpt}
+                {removeMarkdown(post.excerpt)}
               </p>
 
               {/* Meta Information */}
@@ -269,7 +346,7 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
               {/* Article Content */}
               <div className="prose prose-lg max-w-none">
                 <div 
-                  dangerouslySetInnerHTML={{ __html: post.content.replace(/\n/g, '<br />') }}
+                  dangerouslySetInnerHTML={{ __html: removeMarkdown(post.content).replace(/\n/g, '<br />') }}
                   className="text-gray-800 leading-relaxed"
                 />
               </div>

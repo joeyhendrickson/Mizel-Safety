@@ -7,6 +7,9 @@ import { CartProvider } from "@/context/CartContext";
 import { ChatbotProvider } from "@/context/ChatbotContext";
 import Navbar from "@/components/Navbar";
 import Chatbot from "@/components/Chatbot";
+import PageViewTracker from "@/components/PageViewTracker";
+import OrganizationSchema from "@/components/SEO/OrganizationSchema";
+import WebSiteSchema from "@/components/SEO/WebSiteSchema";
 
 const lato = Lato({ 
   subsets: ["latin"],
@@ -26,8 +29,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${lato.className} bg-gray-50 text-gray-900`}>
+        {/* SEO Structured Data */}
+        <div style={{ display: 'none' }}>
+          <OrganizationSchema />
+          <WebSiteSchema />
+        </div>
         <CartProvider>
           <ChatbotProvider>
+            <PageViewTracker />
             <Navbar />
             <main>{children}</main>
             <Chatbot />

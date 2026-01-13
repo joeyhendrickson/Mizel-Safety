@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [userType, setUserType] = useState<'artist' | 'admin' | 'client' | null>(null)
+  const [userType, setUserType] = useState<'admin' | 'client' | null>(null)
   const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [resetEmailSent, setResetEmailSent] = useState(false)
 
@@ -110,7 +110,8 @@ export default function LoginPage() {
             if (client.status === 'pending') {
               setError('Your account is pending admin approval. You will be notified once approved.')
             } else {
-              router.push('/client-dashboard')
+              // Redirect to homepage for clients (client dashboard doesn't exist yet)
+              router.push('/')
             }
           }
         }
@@ -300,12 +301,6 @@ export default function LoginPage() {
               {loading ? 'Logging in...' : 'Login'}
             </button>
 
-            <Link
-              href="/artist-signup"
-              className="w-full bg-gray-600 hover:bg-gray-700 text-white py-3 px-6 rounded-lg font-semibold transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed inline-block text-center"
-            >
-              Create Client Account
-            </Link>
           </div>
         </form>
 

@@ -148,5 +148,20 @@
       "totalQuestions": 264,
       "totalTags": 10
     }
+  },
+  {
+    "id": 437,
+    "title": "HAZWOPER 40-Hour For All Industries",
+    "description": "When workers engage in the cleanup, treatment, storage, or disposal of hazardous substances as defined in 40 CFR 261.3 and 49 CFR 171.8, they must adhere to the OSHA 29 CFR 1910.120 standards for hazardous waste operations and emergency response (HAZWOPER). Failure to understand and comply with these standards poses serious risks, including chemical burns, skin and eye irritation, and even death. ClickSafety’s HAZWOPER 40-Hour Course for All Industries helps workers, managers, and supervisors achieve initial compliance to maintain a safe workplace and minimize health risks for employees.\n\nNOTICE: Students must also obtain additional site-specific training, along with three days of actual field experience under the direct supervision of a trained, experienced supervisor.\n\nIn addition, on-site supervisors and managers may use this training to fulfill the 40-Hour component of their training requirements.\n\nDuring this course, students will become familiar with OSHA’s HAZWOPER standard as discussed in 29 CFR 1910.120. Topics for study include:\n\nA review of OSHA and the HAZWOPER standard, including important definitions and the Globally Harmonized System of Classification and Labeling of Chemicals (GHS)\nRecognition and control of hazards\nDefinition of hazardous waste per EPA 40 CFR 261.3 and hazardous materials per DOT 49 CFR 171.\nSite-specific health and safety plans, medical surveillance programs, and other programs required by regulation\nSafety best practices for working in confined spaces and around mobile equipment\nHow to identify, evaluate, and control on-site hazards, including health and physical safety, as well as biological, and ergonomic hazards in the work environment\nAn overview of common respiratory hazards, types and appropriate protection protocols\nHow to respond to on-site emergencies and the release of hazardous substances\nRequirements for HAZWOPER training to achieve compliance with standards 29 CFR 1910.120(e)(3)(i) for general site workers and 1910.120(e)(4) for on-site managers and supervisors\nSite characterization\nThe Hazard Communication Standard (HCS)\nAppropriate techniques for material handling",
+    "createdAt": "2026-01-12T01:58:00.875Z",
+    "status": "draft",
+    "permalink": "https://wordpress-1537294-5934650.cloudwaysapps.com/course/hazwoper-40-hour-for-all-industries/",
+    "statistics": {
+      "totalTopics": 3,
+      "totalLessons": 6,
+      "totalQuizzes": 3,
+      "totalQuestions": 60,
+      "totalTags": 10
+    }
   }
 ]

@@ -24,7 +24,7 @@ const Logo = () => (
 export default function Navbar() {
   const { cartItems } = useCart()
   const { setIsChatbotOpen } = useChatbot()
-  const totalItems = Array.isArray(cartItems) ? cartItems.reduce((acc, item) => acc + item.voteCount, 0) : 0
+  const totalItems = Array.isArray(cartItems) ? cartItems.length : 0
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const pathname = usePathname()
 
