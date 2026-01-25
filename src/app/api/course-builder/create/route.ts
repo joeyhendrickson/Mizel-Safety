@@ -132,7 +132,8 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
     
     if (!tutorResult.success) {
       console.error('Tutor LMS failed:', tutorResult)
-      throw new Error(tutorResult.message || 'Failed to create course in Tutor LMS')
+      const detail = tutorResult.error || tutorResult.message || 'Unknown error'
+      throw new Error(detail)
     }
 
     await safeSendProgress('course_created', 80, '✅ Comprehensive course created successfully in Tutor LMS')

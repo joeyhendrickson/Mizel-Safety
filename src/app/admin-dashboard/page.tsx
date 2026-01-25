@@ -101,9 +101,9 @@ const AdminDashboard = () => {
         fetch('/api/analytics/dashboard')
       ])
       
-      const courseSearchData = await courseSearchRes.json()
-      const coursesData = await coursesRes.json()
-      const analyticsData = await analyticsRes.json()
+      const courseSearchData = await courseSearchRes.json().catch(() => ({}))
+      const coursesData = await coursesRes.json().catch(() => ({}))
+      const analyticsData = await analyticsRes.json().catch(() => ({}))
 
       setStats({
         totalCourses: coursesData?.courses?.length || 0,
@@ -177,11 +177,10 @@ const AdminDashboard = () => {
   const fetchCreatedCourses = async () => {
     setCoursesLoading(true)
     try {
-      // First try to get courses from our local tracking
       const response = await fetch('/api/course-builder/get-created-courses')
-      const data = await response.json()
+      const data = await response.json().catch(() => ({ success: false, courses: [] }))
       
-      if (data.success && data.courses.length > 0) {
+      if (data.success && data.courses?.length > 0) {
         // Convert to the format expected by the UI
         const formattedCourses = data.courses.map((course: any) => ({
           id: course.id,
@@ -196,11 +195,10 @@ const AdminDashboard = () => {
         }))
         setCreatedCourses(formattedCourses)
       } else {
-        // Fallback: try the Tutor LMS API
         const tutorResponse = await fetch('/api/tutor-lms/get-courses')
-        const tutorData = await tutorResponse.json()
+        const tutorData = await tutorResponse.json().catch(() => ({ success: false }))
         
-        if (tutorData.success) {
+        if (tutorData.success && Array.isArray(tutorData.courses)) {
           setCreatedCourses(tutorData.courses)
         } else {
           console.error('Failed to fetch courses from both sources:', data.message, tutorData.message)
