@@ -1,13 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import fs from 'fs'
-import path from 'path'
 
-// Helper function to log to file for debugging
-function logToFile(message: string, data?: any) {
-  const logMessage = `[${new Date().toISOString()}] ${message}${data ? '\n' + JSON.stringify(data, null, 2) : ''}\n`
-  const logFile = path.join(process.cwd(), 'tutor-lms-debug.log')
-  fs.appendFileSync(logFile, logMessage)
-  console.log(message, data)
+/** Log for debugging. Console only (safe on Vercel/serverless read-only filesystem). */
+function logDebug(message: string, data?: any) {
+  console.log(`[tutor-lms] ${message}`, data ?? '')
 }
 
 interface TutorLMSConfig {
@@ -60,8 +55,8 @@ interface CourseStructure {
 export async function POST(request: NextRequest) {
   try {
     const { courseStructure } = await request.json()
-    logToFile('Tutor LMS - Course structure received:', courseStructure?.course?.title)
-    logToFile('Course structure validation:', {
+    logDebug('Tutor LMS - Course structure received:', courseStructure?.course?.title)
+    logDebug('Course structure validation:', {
       hasCourse: !!courseStructure?.course,
       hasTopics: !!courseStructure?.topics,
       hasQuizzes: !!courseStructure?.quizzes,
@@ -76,7 +71,7 @@ export async function POST(request: NextRequest) {
       consumerSecret: process.env.TUTOR_API_SECRET || ''
     }
 
-    logToFile('Tutor LMS Config:', {
+    logDebug('Tutor LMS Config:', {
       baseUrl: tutorConfig.baseUrl ? 'Set' : 'Missing',
       consumerKey: tutorConfig.consumerKey ? 'Set' : 'Missing',
       consumerSecret: tutorConfig.consumerSecret ? 'Set' : 'Missing'
@@ -104,9 +99,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Step 1: Create the main course
-    logToFile('Course data being sent to Tutor LMS:', courseStructure.course)
+    logDebug('Course data being sent to Tutor LMS:', courseStructure.course)
     const course = await createCourse(tutorConfig, courseStructure.course)
-    logToFile('Course creation result:', course)
+    logDebug('Course creation result:', course)
     
     if (!course.success) {
       console.error('Course creation failed:', course.error)
@@ -171,8 +166,8 @@ export async function POST(request: NextRequest) {
 
 async function createCourse(config: TutorLMSConfig, courseData: any) {
   try {
-    logToFile('Creating course in Tutor LMS:', courseData.title)
-    logToFile('API URL:', `${config.baseUrl}/wp-json/tutor/v1/courses`)
+    logDebug('Creating course in Tutor LMS:', courseData.title)
+    logDebug('API URL:', `${config.baseUrl}/wp-json/tutor/v1/courses`)
     
     // Validate and sanitize course data
     const sanitizedCourseData = {
@@ -184,7 +179,7 @@ async function createCourse(config: TutorLMSConfig, courseData: any) {
       totalQuizzes: parseInt(courseData.totalQuizzes) || 1
     }
     
-    logToFile('Sanitized course data:', sanitizedCourseData)
+    logDebug('Sanitized course data:', sanitizedCourseData)
     
     const requestBody = {
       post_title: sanitizedCourseData.title,
@@ -198,7 +193,7 @@ async function createCourse(config: TutorLMSConfig, courseData: any) {
       course_material_includes: `${sanitizedCourseData.totalPages} pages of content, ${sanitizedCourseData.totalQuizzes} quizzes`
     }
     
-    logToFile('Request body:', requestBody)
+    logDebug('Request body:', requestBody)
     
     const response = await fetch(`${config.baseUrl}/wp-json/tutor/v1/courses`, {
       method: 'POST',
@@ -209,9 +204,9 @@ async function createCourse(config: TutorLMSConfig, courseData: any) {
       body: JSON.stringify(requestBody)
     })
 
-    logToFile('Tutor LMS response status:', response.status)
+    logDebug('Tutor LMS response status:', response.status)
     const data = await response.json()
-    logToFile('Tutor LMS response data:', data)
+    logDebug('Tutor LMS response data:', data)
     
     if (!response.ok) {
       console.error('Tutor LMS API error:', data)

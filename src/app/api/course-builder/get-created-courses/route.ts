@@ -18,11 +18,14 @@ interface CreatedCourse {
 
 export async function GET(request: NextRequest) {
   try {
+    // On Vercel/serverless, filesystem is read-only; tracking file isn't used.
+    if (process.env.VERCEL === '1') {
+      return NextResponse.json({ success: true, courses: [], total: 0 })
+    }
+
     const coursesFile = path.join(process.cwd(), 'created-courses.json')
-    
-    // Read the created courses file
     let createdCourses: CreatedCourse[] = []
-    
+
     if (fs.existsSync(coursesFile)) {
       try {
         const fileContent = fs.readFileSync(coursesFile, 'utf8')
@@ -33,7 +36,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Sort by creation date (newest first)
     createdCourses.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
     return NextResponse.json({
@@ -41,7 +43,6 @@ export async function GET(request: NextRequest) {
       courses: createdCourses,
       total: createdCourses.length
     })
-
   } catch (error: any) {
     console.error('Error fetching created courses:', error)
     return NextResponse.json({
@@ -54,12 +55,17 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    if (process.env.VERCEL === '1') {
+      return NextResponse.json(
+        { success: false, message: 'Course tracking is not available on serverless (read-only filesystem).' },
+        { status: 503 }
+      )
+    }
+
     const { course } = await request.json()
     const coursesFile = path.join(process.cwd(), 'created-courses.json')
-    
-    // Read existing courses
     let createdCourses: CreatedCourse[] = []
-    
+
     if (fs.existsSync(coursesFile)) {
       try {
         const fileContent = fs.readFileSync(coursesFile, 'utf8')
@@ -70,11 +76,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Add or update the course
     const existingIndex = createdCourses.findIndex(c => c.id === course.id)
-    
     if (existingIndex >= 0) {
-      // Update existing course
       createdCourses[existingIndex] = {
         ...createdCourses[existingIndex],
         title: course.title,
@@ -84,7 +87,6 @@ export async function POST(request: NextRequest) {
         statistics: course.statistics
       }
     } else {
-      // Add new course
       createdCourses.push({
         id: course.id,
         title: course.title,
@@ -96,7 +98,6 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Write back to file
     fs.writeFileSync(coursesFile, JSON.stringify(createdCourses, null, 2))
 
     return NextResponse.json({
@@ -104,7 +105,6 @@ export async function POST(request: NextRequest) {
       message: 'Course data saved successfully',
       course: course
     })
-
   } catch (error: any) {
     console.error('Error saving course data:', error)
     return NextResponse.json({

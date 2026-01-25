@@ -1,16 +1,11 @@
 // Helper functions for course builder that can be called directly without HTTP
 import OpenAI from 'openai'
 import { Pinecone } from '@pinecone-database/pinecone'
-import fs from 'fs'
-import path from 'path'
 import FormData from 'form-data'
 
-// Helper function to log to file for debugging
-function logToFile(message: string, data?: any) {
-  const logMessage = `[${new Date().toISOString()}] ${message}${data ? '\n' + JSON.stringify(data, null, 2) : ''}\n`
-  const logFile = path.join(process.cwd(), 'tutor-lms-enhanced-debug.log')
-  fs.appendFileSync(logFile, logMessage)
-  console.log(message, data)
+/** Log for debugging. Console only (safe on Vercel/serverless read-only filesystem). */
+function logDebug(message: string, data?: any) {
+  console.log(`[course-builder-helpers] ${message}`, data ?? '')
 }
 
 interface CourseContent {
@@ -799,7 +794,7 @@ export async function createCourseInTutorLMS(
   shouldSearchImages: boolean = false
 ) {
   try {
-    logToFile('Creating course in Tutor LMS', { 
+    logDebug('Creating course in Tutor LMS', { 
       title: courseStructure.course.title,
       shouldGenerateImages: shouldGenerateImages,
       shouldSearchImages: shouldSearchImages
@@ -835,7 +830,7 @@ export async function createCourseInTutorLMS(
       course_material_includes: courseStructure.course.materialsIncluded?.join('\n') || ''
     }
     
-    logToFile('📤 Creating course with complete Additional section:', courseData)
+    logDebug('📤 Creating course with complete Additional section:', courseData)
 
     const courseResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/courses`, {
       method: 'POST',
@@ -853,12 +848,12 @@ export async function createCourseInTutorLMS(
 
     const courseResult = await courseResponse.json()
     const courseId = courseResult.data || courseResult.id
-    logToFile('✅ Created course with ID:', courseId)
+    logDebug('✅ Created course with ID:', courseId)
 
     // Step 1.5: Generate or search for course featured image
-    logToFile('🔍 Image options check:', { shouldGenerateImages, shouldSearchImages })
+    logDebug('🔍 Image options check:', { shouldGenerateImages, shouldSearchImages })
     if (shouldGenerateImages === true) {
-      logToFile('🎨 Generating course featured image...')
+      logDebug('🎨 Generating course featured image...')
       
       const courseImage = await generateFeaturedImage({
         title: courseStructure.course.title,
@@ -867,10 +862,10 @@ export async function createCourseInTutorLMS(
       })
       
       if (!courseImage.success) {
-        logToFile('⚠️ Course image generation failed:', courseImage.error)
+        logDebug('⚠️ Course image generation failed:', courseImage.error)
       } else if (courseImage.imageUrl) {
         // Upload to WordPress
-        logToFile('📤 Uploading course image to WordPress...')
+        logDebug('📤 Uploading course image to WordPress...')
         const uploadResult = await uploadImageToWordPress({
           imageUrl: courseImage.imageUrl,
           title: `${courseStructure.course.title} - Featured Image`,
@@ -878,10 +873,10 @@ export async function createCourseInTutorLMS(
         })
         
         if (!uploadResult.success) {
-          logToFile('⚠️ Course image upload failed:', uploadResult.error)
+          logDebug('⚠️ Course image upload failed:', uploadResult.error)
         } else if (uploadResult.mediaId) {
           // Set as course featured image using Tutor LMS API
-          logToFile('🔗 Setting course featured image...')
+          logDebug('🔗 Setting course featured image...')
           const featuredResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/courses/${courseId}`, {
             method: 'POST',
             headers: {
@@ -894,16 +889,16 @@ export async function createCourseInTutorLMS(
           })
           
           if (featuredResponse.ok) {
-            logToFile('✅ Set course featured image with media ID:', uploadResult.mediaId)
+            logDebug('✅ Set course featured image with media ID:', uploadResult.mediaId)
           } else {
             const errorText = await featuredResponse.text()
-            logToFile('⚠️ Failed to set course featured image:', { status: featuredResponse.status, error: errorText })
+            logDebug('⚠️ Failed to set course featured image:', { status: featuredResponse.status, error: errorText })
           }
         }
       }
     } else if (shouldSearchImages === true) {
       // Search for existing image in WordPress media library
-      logToFile('🔍 Searching WordPress media library for course image...')
+      logDebug('🔍 Searching WordPress media library for course image...')
       
       const searchResult = await searchWordPressMedia({
         searchText: `${courseStructure.course.title} ${courseStructure.course.description}`,
@@ -911,7 +906,7 @@ export async function createCourseInTutorLMS(
       })
       
       if (searchResult.success && searchResult.mediaId) {
-        logToFile('✅ Found matching image in media library:', searchResult.mediaId)
+        logDebug('✅ Found matching image in media library:', searchResult.mediaId)
         
         // Set as course featured image
         const featuredResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/courses/${courseId}`, {
@@ -926,13 +921,13 @@ export async function createCourseInTutorLMS(
         })
         
         if (featuredResponse.ok) {
-          logToFile('✅ Set course featured image from media library with media ID:', searchResult.mediaId)
+          logDebug('✅ Set course featured image from media library with media ID:', searchResult.mediaId)
         } else {
           const errorText = await featuredResponse.text()
-          logToFile('⚠️ Failed to set course featured image from media library:', { status: featuredResponse.status, error: errorText })
+          logDebug('⚠️ Failed to set course featured image from media library:', { status: featuredResponse.status, error: errorText })
         }
       } else {
-        logToFile('⚠️ No matching image found in media library for course')
+        logDebug('⚠️ No matching image found in media library for course')
       }
     }
 
@@ -946,7 +941,7 @@ export async function createCourseInTutorLMS(
         topic_author: 1
       }
 
-      logToFile('📤 Creating topic with payload:', topicPayload)
+      logDebug('📤 Creating topic with payload:', topicPayload)
       
       const topicResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/topics`, {
         method: 'POST',
@@ -959,7 +954,7 @@ export async function createCourseInTutorLMS(
 
       if (!topicResponse.ok) {
         const errorText = await topicResponse.text()
-        logToFile(`❌ Failed to create topic:`, {
+        logDebug(`❌ Failed to create topic:`, {
           status: topicResponse.status,
           statusText: topicResponse.statusText,
           error: errorText
@@ -968,16 +963,16 @@ export async function createCourseInTutorLMS(
       }
 
       const topicResult = await topicResponse.json()
-      logToFile('📥 Topic response:', topicResult)
+      logDebug('📥 Topic response:', topicResult)
       
       const topicId = topicResult.data?.id || topicResult.data || topicResult.id
       
       if (!topicId) {
-        logToFile(`❌ Could not extract topic ID from response`)
+        logDebug(`❌ Could not extract topic ID from response`)
         continue
       }
       
-      logToFile('✅ Created topic with ID:', topicId)
+      logDebug('✅ Created topic with ID:', topicId)
 
       // Create lessons for this topic
       for (const lesson of topic.lessons) {
@@ -988,7 +983,7 @@ export async function createCourseInTutorLMS(
           lesson_author: 1
         }
 
-        logToFile('📤 Creating lesson with payload:', lessonPayload)
+        logDebug('📤 Creating lesson with payload:', lessonPayload)
 
         const lessonResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/`, {
           method: 'POST',
@@ -1001,7 +996,7 @@ export async function createCourseInTutorLMS(
 
         if (!lessonResponse.ok) {
           const errorText = await lessonResponse.text()
-          logToFile(`❌ Failed to create lesson:`, {
+          logDebug(`❌ Failed to create lesson:`, {
             status: lessonResponse.status,
             statusText: lessonResponse.statusText,
             error: errorText
@@ -1010,20 +1005,20 @@ export async function createCourseInTutorLMS(
         }
 
         const lessonResult = await lessonResponse.json()
-        logToFile('📥 Lesson response:', lessonResult)
+        logDebug('📥 Lesson response:', lessonResult)
         
         const lessonId = lessonResult.data?.id || lessonResult.data || lessonResult.id
         
         if (!lessonId) {
-          logToFile(`❌ Could not extract lesson ID from response`)
+          logDebug(`❌ Could not extract lesson ID from response`)
           continue
         }
         
-        logToFile('✅ Created lesson with ID:', lessonId)
+        logDebug('✅ Created lesson with ID:', lessonId)
         
         // Generate, search, or skip lesson featured image
         if (shouldGenerateImages === true) {
-          logToFile(`🎨 Generating lesson image for: ${lesson.title}`)
+          logDebug(`🎨 Generating lesson image for: ${lesson.title}`)
           
           const lessonImage = await generateFeaturedImage({
             title: lesson.title,
@@ -1033,10 +1028,10 @@ export async function createCourseInTutorLMS(
           })
           
           if (!lessonImage.success) {
-            logToFile(`⚠️ Lesson image generation failed for "${lesson.title}":`, lessonImage.error)
+            logDebug(`⚠️ Lesson image generation failed for "${lesson.title}":`, lessonImage.error)
           } else if (lessonImage.imageUrl) {
             // Upload to WordPress
-            logToFile(`📤 Uploading lesson image to WordPress for: ${lesson.title}`)
+            logDebug(`📤 Uploading lesson image to WordPress for: ${lesson.title}`)
             const uploadResult = await uploadImageToWordPress({
               imageUrl: lessonImage.imageUrl,
               title: `${lesson.title} - Lesson Image`,
@@ -1044,10 +1039,10 @@ export async function createCourseInTutorLMS(
             })
             
             if (!uploadResult.success) {
-              logToFile(`⚠️ Lesson image upload failed for "${lesson.title}":`, uploadResult.error)
+              logDebug(`⚠️ Lesson image upload failed for "${lesson.title}":`, uploadResult.error)
             } else if (uploadResult.mediaId) {
               // Set as lesson featured image (thumbnail_id)
-              logToFile(`🔗 Setting lesson featured image for: ${lesson.title}`)
+              logDebug(`🔗 Setting lesson featured image for: ${lesson.title}`)
               const thumbnailResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/${lessonId}`, {
                 method: 'POST',
                 headers: {
@@ -1060,16 +1055,16 @@ export async function createCourseInTutorLMS(
               })
               
               if (thumbnailResponse.ok) {
-                logToFile(`✅ Set lesson featured image for "${lesson.title}" with media ID:`, uploadResult.mediaId)
+                logDebug(`✅ Set lesson featured image for "${lesson.title}" with media ID:`, uploadResult.mediaId)
               } else {
                 const errorText = await thumbnailResponse.text()
-                logToFile(`⚠️ Failed to set lesson featured image for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
+                logDebug(`⚠️ Failed to set lesson featured image for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
               }
             }
           }
         } else if (shouldSearchImages === true) {
           // Search for existing image in WordPress media library for lesson
-          logToFile(`🔍 Searching WordPress media library for lesson image: ${lesson.title}`)
+          logDebug(`🔍 Searching WordPress media library for lesson image: ${lesson.title}`)
           
           const lessonSearchText = `${lesson.title} ${lesson.content?.substring(0, 200) || ''}`
           const lessonSearchResult = await searchWordPressMedia({
@@ -1078,7 +1073,7 @@ export async function createCourseInTutorLMS(
           })
           
           if (lessonSearchResult.success && lessonSearchResult.mediaId) {
-            logToFile(`✅ Found matching image in media library for lesson: ${lesson.title}`, lessonSearchResult.mediaId)
+            logDebug(`✅ Found matching image in media library for lesson: ${lesson.title}`, lessonSearchResult.mediaId)
             
             // Set as lesson featured image
             const thumbnailResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/${lessonId}`, {
@@ -1093,16 +1088,16 @@ export async function createCourseInTutorLMS(
             })
             
             if (thumbnailResponse.ok) {
-              logToFile(`✅ Set lesson featured image from media library for "${lesson.title}" with media ID:`, lessonSearchResult.mediaId)
+              logDebug(`✅ Set lesson featured image from media library for "${lesson.title}" with media ID:`, lessonSearchResult.mediaId)
             } else {
               const errorText = await thumbnailResponse.text()
-              logToFile(`⚠️ Failed to set lesson featured image from media library for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
+              logDebug(`⚠️ Failed to set lesson featured image from media library for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
             }
           } else {
-            logToFile(`⚠️ No matching image found in media library for lesson: ${lesson.title}`)
+            logDebug(`⚠️ No matching image found in media library for lesson: ${lesson.title}`)
           }
         } else {
-          logToFile(`⏭️ Skipping lesson image (images disabled) for: ${lesson.title}`)
+          logDebug(`⏭️ Skipping lesson image (images disabled) for: ${lesson.title}`)
         }
       }
 
@@ -1126,7 +1121,7 @@ export async function createCourseInTutorLMS(
           }
         }
 
-        logToFile('📤 Creating quiz with payload:', quizPayload)
+        logDebug('📤 Creating quiz with payload:', quizPayload)
 
         const quizResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/quizzes`, {
           method: 'POST',
@@ -1139,7 +1134,7 @@ export async function createCourseInTutorLMS(
 
         if (!quizResponse.ok) {
           const errorText = await quizResponse.text()
-          logToFile(`❌ Failed to create quiz:`, {
+          logDebug(`❌ Failed to create quiz:`, {
             status: quizResponse.status,
             statusText: quizResponse.statusText,
             error: errorText
@@ -1148,16 +1143,16 @@ export async function createCourseInTutorLMS(
         }
 
         const quizResult = await quizResponse.json()
-        logToFile('📥 Quiz response:', quizResult)
+        logDebug('📥 Quiz response:', quizResult)
         
         const quizId = quizResult.data?.id || quizResult.data || quizResult.id
         
         if (!quizId) {
-          logToFile(`❌ Could not extract quiz ID from response`)
+          logDebug(`❌ Could not extract quiz ID from response`)
           continue
         }
         
-        logToFile('✅ Created quiz with ID:', quizId)
+        logDebug('✅ Created quiz with ID:', quizId)
 
         // Add questions to the quiz
         for (const question of topic.quiz.questions) {
@@ -1197,7 +1192,7 @@ export async function createCourseInTutorLMS(
             // No correct_answer field for short_answer
           }
 
-          logToFile('📤 Creating question:', questionData)
+          logDebug('📤 Creating question:', questionData)
 
           const questionResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/quiz-questions`, {
             method: 'POST',
@@ -1210,10 +1205,10 @@ export async function createCourseInTutorLMS(
 
           if (questionResponse.ok) {
             const questionResult = await questionResponse.json()
-            logToFile('✅ Created question:', questionResult)
+            logDebug('✅ Created question:', questionResult)
           } else {
             const errorText = await questionResponse.text()
-            logToFile('❌ Failed to create question:', errorText)
+            logDebug('❌ Failed to create question:', errorText)
           }
         }
       }
@@ -1231,7 +1226,7 @@ export async function createCourseInTutorLMS(
     }
 
   } catch (error: any) {
-    logToFile('❌ Tutor LMS Error:', error.message)
+    logDebug('❌ Tutor LMS Error:', error.message)
     return {
       success: false,
       message: 'Failed to create course in Tutor LMS',
@@ -1246,14 +1241,14 @@ export async function searchWordPressMedia(params: {
   config: any
 }) {
   try {
-    logToFile('🔍 Searching WordPress media library:', { searchText: params.searchText.substring(0, 100) })
+    logDebug('🔍 Searching WordPress media library:', { searchText: params.searchText.substring(0, 100) })
     
     const baseUrl = params.config.baseUrl.endsWith('/') ? params.config.baseUrl : `${params.config.baseUrl}/`
     const wpUsername = process.env.WORDPRESS_USERNAME || ''
     const wpAppPassword = process.env.WORDPRESS_APP_PASSWORD || ''
     
     if (!wpUsername || !wpAppPassword) {
-      logToFile('⚠️ WordPress credentials not configured for media search')
+      logDebug('⚠️ WordPress credentials not configured for media search')
       return {
         success: false,
         error: 'WordPress credentials not configured'
@@ -1282,7 +1277,7 @@ export async function searchWordPressMedia(params: {
         if (page === 1) {
           // Only log error on first page
           const errorText = await pageResponse.text()
-          logToFile('❌ Failed to fetch WordPress media:', { status: pageResponse.status, error: errorText })
+          logDebug('❌ Failed to fetch WordPress media:', { status: pageResponse.status, error: errorText })
           return {
             success: false,
             error: `Failed to fetch media: ${pageResponse.status}`
@@ -1308,7 +1303,7 @@ export async function searchWordPressMedia(params: {
     }
     
     const mediaItems = allMediaItems
-    logToFile(`📊 Fetched ${mediaItems.length} media items from WordPress`)
+    logDebug(`📊 Fetched ${mediaItems.length} media items from WordPress`)
     
     if (mediaItems.length === 0) {
       return {
@@ -1325,7 +1320,7 @@ export async function searchWordPressMedia(params: {
       .filter(word => word.length > 3) // Filter out short words
       .slice(0, 10) // Limit to top 10 keywords
     
-    logToFile('🔑 Search keywords:', searchKeywords)
+    logDebug('🔑 Search keywords:', searchKeywords)
     
     // Score each media item based on keyword matching
     const scoredMedia = mediaItems.map((media: any) => {
@@ -1361,7 +1356,7 @@ export async function searchWordPressMedia(params: {
     scoredMedia.sort((a, b) => b.score - a.score)
     const bestMatch = scoredMedia[0]
     
-    logToFile('🏆 Best media match:', {
+    logDebug('🏆 Best media match:', {
       mediaId: bestMatch.mediaId,
       score: bestMatch.score,
       title: bestMatch.media.title?.rendered || bestMatch.media.title
@@ -1376,7 +1371,7 @@ export async function searchWordPressMedia(params: {
         url: bestMatch.media.source_url
       }
     } else {
-      logToFile('⚠️ No media items matched the search criteria')
+      logDebug('⚠️ No media items matched the search criteria')
       return {
         success: false,
         error: 'No matching images found'
@@ -1384,7 +1379,7 @@ export async function searchWordPressMedia(params: {
     }
     
   } catch (error: any) {
-    logToFile('❌ Error searching WordPress media:', error.message)
+    logDebug('❌ Error searching WordPress media:', error.message)
     return {
       success: false,
       error: error.message
@@ -1411,7 +1406,7 @@ export async function generateFeaturedImage(params: {
       imagePrompt = `Create a professional educational image for a safety training lesson titled "${params.title}". The lesson covers: ${params.lessonContent?.substring(0, 300)}. The image should be: professional, relevant to the specific lesson topic, educational, clear and focused. Include specific safety equipment, procedures, or scenarios mentioned in the lesson. Style: Clean, professional, corporate training aesthetic. No text or words in the image.`
     }
     
-    logToFile(`🎨 Generating ${params.type} image:`, { title: params.title })
+    logDebug(`🎨 Generating ${params.type} image:`, { title: params.title })
     
     const imageResponse = await openai.images.generate({
       model: "dall-e-3",
@@ -1428,7 +1423,7 @@ export async function generateFeaturedImage(params: {
       throw new Error('No image URL returned from DALL-E')
     }
     
-    logToFile(`✅ Generated ${params.type} image:`, imageUrl)
+    logDebug(`✅ Generated ${params.type} image:`, imageUrl)
     
     return {
       success: true,
@@ -1436,7 +1431,7 @@ export async function generateFeaturedImage(params: {
     }
     
   } catch (error: any) {
-    logToFile(`❌ Image generation error for ${params.type}:`, error.message)
+    logDebug(`❌ Image generation error for ${params.type}:`, error.message)
     return {
       success: false,
       error: error.message
@@ -1451,7 +1446,7 @@ export async function uploadImageToWordPress(params: {
   config: any
 }) {
   try {
-    logToFile('📤 Uploading image to WordPress:', params.title)
+    logDebug('📤 Uploading image to WordPress:', params.title)
     
     // Download the image from DALL-E URL
     const imageResponse = await fetch(params.imageUrl)
@@ -1504,14 +1499,14 @@ export async function uploadImageToWordPress(params: {
     
     if (!uploadResponse.ok) {
       const errorText = await uploadResponse.text()
-      logToFile('❌ WordPress upload failed:', { status: uploadResponse.status, error: errorText })
+      logDebug('❌ WordPress upload failed:', { status: uploadResponse.status, error: errorText })
       throw new Error(`Failed to upload image: ${uploadResponse.status} - ${errorText}`)
     }
     
     const uploadResult = await uploadResponse.json()
     const mediaId = uploadResult.id
     
-    logToFile('✅ Uploaded image to WordPress, media ID:', mediaId)
+    logDebug('✅ Uploaded image to WordPress, media ID:', mediaId)
     
     return {
       success: true,
@@ -1520,8 +1515,8 @@ export async function uploadImageToWordPress(params: {
     }
     
   } catch (error: any) {
-    logToFile('❌ Image upload error:', error.message)
-    logToFile('❌ Full error details:', { message: error.message, stack: error.stack })
+    logDebug('❌ Image upload error:', error.message)
+    logDebug('❌ Full error details:', { message: error.message, stack: error.stack })
     return {
       success: false,
       error: error.message
