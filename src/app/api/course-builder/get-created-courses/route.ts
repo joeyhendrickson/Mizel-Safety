@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import fs from 'fs'
 import path from 'path'
+import { createClient } from '@supabase/supabase-js'
 
 interface CreatedCourse {
   id: number
@@ -18,14 +19,35 @@ interface CreatedCourse {
 
 export async function GET(request: NextRequest) {
   try {
-    // On Vercel/serverless, filesystem is read-only; tracking file isn't used.
     if (process.env.VERCEL === '1') {
-      return NextResponse.json({ success: true, courses: [], total: 0 })
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''
+      const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || ''
+      if (!supabaseUrl || !supabaseKey) {
+        return NextResponse.json({ success: true, courses: [], total: 0 })
+      }
+      const supabase = createClient(supabaseUrl, supabaseKey)
+      const { data: rows, error } = await supabase
+        .from('created_courses')
+        .select('id, title, description, created_at, status, permalink, statistics')
+        .order('created_at', { ascending: false })
+      if (error) {
+        console.error('Error fetching created_courses:', error)
+        return NextResponse.json({ success: true, courses: [], total: 0 })
+      }
+      const createdCourses: CreatedCourse[] = (rows || []).map((r: any) => ({
+        id: r.id,
+        title: r.title || 'Untitled Course',
+        description: r.description || '',
+        createdAt: r.created_at || new Date().toISOString(),
+        status: r.status || 'draft',
+        permalink: r.permalink,
+        statistics: r.statistics
+      }))
+      return NextResponse.json({ success: true, courses: createdCourses, total: createdCourses.length })
     }
 
     const coursesFile = path.join(process.cwd(), 'created-courses.json')
     let createdCourses: CreatedCourse[] = []
-
     if (fs.existsSync(coursesFile)) {
       try {
         const fileContent = fs.readFileSync(coursesFile, 'utf8')
@@ -35,9 +57,7 @@ export async function GET(request: NextRequest) {
         createdCourses = []
       }
     }
-
     createdCourses.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-
     return NextResponse.json({
       success: true,
       courses: createdCourses,

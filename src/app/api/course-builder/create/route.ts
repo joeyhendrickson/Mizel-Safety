@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import fs from 'fs'
 import path from 'path'
+import { createClient } from '@supabase/supabase-js'
 import { queryPineconeContent, generateEnhancedCourse, createCourseInTutorLMS } from '@/lib/course-builder-helpers'
 
 /** Log for debugging. Uses console only (safe on Vercel/serverless read-only filesystem). */
@@ -153,15 +154,46 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
       timestamp: new Date().toISOString()
     })
 
-    // Save course to tracking file (even if client disconnected).
-    // Skip on Vercel/serverless: filesystem is read-only (EROFS).
+    // Persist course for dashboard "Created courses" (file locally, Supabase on Vercel).
+    const savedCourseData = {
+      id: tutorResult.courseId,
+      title: courseData.title,
+      description: generateResult.courseStructure?.course?.description || '',
+      createdAt: new Date().toISOString(),
+      status: 'draft',
+      permalink: tutorResult.permalink,
+      statistics: generateResult.statistics
+    }
+
     if (process.env.VERCEL === '1') {
-      logDebug('Skipping created-courses.json tracking (serverless, read-only FS)')
+      try {
+        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''
+        const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || ''
+        if (supabaseUrl && supabaseKey) {
+          const supabase = createClient(supabaseUrl, supabaseKey)
+          await supabase.from('created_courses').upsert(
+            {
+              id: savedCourseData.id,
+              title: savedCourseData.title,
+              description: savedCourseData.description,
+              created_at: savedCourseData.createdAt,
+              status: savedCourseData.status,
+              permalink: savedCourseData.permalink,
+              statistics: savedCourseData.statistics
+            },
+            { onConflict: 'id' }
+          )
+          logDebug('✅ Course saved to created_courses (Supabase):', tutorResult.courseId)
+        } else {
+          logDebug('Skipping created_courses save (Supabase not configured)')
+        }
+      } catch (err: any) {
+        logDebug('⚠️ Failed to save course to Supabase:', err?.message)
+      }
     } else {
       try {
         const coursesFile = path.join(process.cwd(), 'created-courses.json')
         let createdCourses: any[] = []
-
         if (fs.existsSync(coursesFile)) {
           try {
             const fileContent = fs.readFileSync(coursesFile, 'utf8')
@@ -171,24 +203,12 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
             createdCourses = []
           }
         }
-
         const existingIndex = createdCourses.findIndex((c: any) => c.id === tutorResult.courseId)
-        const savedCourseData = {
-          id: tutorResult.courseId,
-          title: courseData.title,
-          description: generateResult.courseStructure?.course?.description || '',
-          createdAt: new Date().toISOString(),
-          status: 'draft',
-          permalink: tutorResult.permalink,
-          statistics: generateResult.statistics
-        }
-
         if (existingIndex >= 0) {
           createdCourses[existingIndex] = savedCourseData
         } else {
           createdCourses.push(savedCourseData)
         }
-
         fs.writeFileSync(coursesFile, JSON.stringify(createdCourses, null, 2))
         logDebug('✅ Course saved to tracking file:', tutorResult.courseId)
       } catch (error: any) {

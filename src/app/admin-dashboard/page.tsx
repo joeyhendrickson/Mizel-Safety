@@ -199,7 +199,17 @@ const AdminDashboard = () => {
         const tutorData = await tutorResponse.json().catch(() => ({ success: false }))
         
         if (tutorData.success && Array.isArray(tutorData.courses)) {
-          setCreatedCourses(tutorData.courses)
+          const base = 'https://wordpress-1537294-5934650.cloudwaysapps.com'
+          const normalized = tutorData.courses.map((c: any) => ({
+            id: c.id,
+            title: c.title || 'Untitled Course',
+            link: c.link || c.permalink || (c.id ? `${base}/wp-admin/post.php?post=${c.id}&action=edit` : ''),
+            date: c.date || c.createdAt || '',
+            status: c.status || 'draft',
+            excerpt: c.excerpt,
+            permalink: c.permalink || c.link
+          }))
+          setCreatedCourses(normalized)
         } else {
           console.error('Failed to fetch courses from both sources:', data.message, tutorData.message)
           setCreatedCourses([])
@@ -651,10 +661,10 @@ const AdminDashboard = () => {
                 <div key={course.id} className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all duration-200 hover:-translate-y-1">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
-                      <h3 className="text-lg font-bold text-gray-900 mb-2 line-clamp-2">{course.title}</h3>
-                      <p className="text-sm text-gray-500 mb-1">ID: {course.id}</p>
+                      <h3 className="text-lg font-bold text-gray-900 mb-2 line-clamp-2">{course.title || 'Untitled Course'}</h3>
+                      <p className="text-sm text-gray-500 mb-1">ID: {course.id ?? '—'}</p>
                       <p className="text-sm text-gray-500">
-                        Created: {new Date(course.date).toLocaleDateString()}
+                        Created: {course.date ? (isNaN(new Date(course.date).getTime()) ? '—' : new Date(course.date).toLocaleDateString()) : '—'}
                       </p>
                     </div>
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -668,7 +678,7 @@ const AdminDashboard = () => {
                   
                   <div className="mt-4 space-y-2">
                     <a
-                      href={course.link}
+                      href={course.link || course.permalink || (course.id ? `https://wordpress-1537294-5934650.cloudwaysapps.com/wp-admin/post.php?post=${course.id}&action=edit` : '#')}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="block w-full text-center px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
@@ -679,8 +689,9 @@ const AdminDashboard = () => {
                       </svg>
                     </a>
                     <button
-                      onClick={() => handleExportToPPT(course.id, course.title)}
-                      className="w-full px-4 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg hover:from-green-700 hover:to-green-800 transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
+                      onClick={() => handleExportToPPT(Number(course.id), course.title || 'Untitled Course')}
+                      disabled={course.id == null}
+                      className="w-full px-4 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg hover:from-green-700 hover:to-green-800 transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
