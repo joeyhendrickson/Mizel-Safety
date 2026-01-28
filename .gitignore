@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+test-export-*.pptx
 
 # next.js
 /.next/

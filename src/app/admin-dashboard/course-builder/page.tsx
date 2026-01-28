@@ -837,14 +837,23 @@ const CourseBuilder = () => {
                 <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
                   <h4 className="text-lg font-semibold text-green-800 mb-2">Course Created Successfully!</h4>
                   <p className="text-green-700 mb-3">Your course has been created in Tutor LMS.</p>
-                  <a
-                    href={createdCourse.permalink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                  >
-                    View Course
-                  </a>
+                  <div className="flex flex-wrap gap-3">
+                    <a
+                      href={createdCourse.permalink || (createdCourse.id ? `https://wordpress-1537294-5934650.cloudwaysapps.com/wp-admin/post.php?post=${createdCourse.id}&action=edit` : '#')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                    >
+                      View in LMS
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => router.push('/admin-dashboard')}
+                      className="inline-block px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
+                    >
+                      View in Dashboard
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

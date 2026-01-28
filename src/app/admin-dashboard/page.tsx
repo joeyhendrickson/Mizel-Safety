@@ -58,6 +58,12 @@ const AdminDashboard = () => {
     fetchCreatedCourses()
   }, [])
 
+  useEffect(() => {
+    const onFocus = () => fetchCreatedCourses()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [])
+
   const checkAdminAuth = () => {
     try {
       const adminSession = localStorage.getItem('adminSession')
@@ -174,47 +180,59 @@ const AdminDashboard = () => {
     }
   }
 
+  const BASE_URL = 'https://wordpress-1537294-5934650.cloudwaysapps.com'
+
   const fetchCreatedCourses = async () => {
     setCoursesLoading(true)
     try {
-      const response = await fetch('/api/course-builder/get-created-courses')
-      const data = await response.json().catch(() => ({ success: false, courses: [] }))
-      
-      if (data.success && data.courses?.length > 0) {
-        // Convert to the format expected by the UI
-        const formattedCourses = data.courses.map((course: any) => ({
-          id: course.id,
-          title: course.title,
-          link: course.permalink || `https://wordpress-1537294-5934650.cloudwaysapps.com/wp-admin/post.php?post=${course.id}&action=edit`,
-          date: course.createdAt,
-          status: course.status,
-          excerpt: course.description,
-          author: 1,
-          featured_media: 0,
-          statistics: course.statistics
-        }))
-        setCreatedCourses(formattedCourses)
-      } else {
-        const tutorResponse = await fetch('/api/tutor-lms/get-courses')
-        const tutorData = await tutorResponse.json().catch(() => ({ success: false }))
-        
-        if (tutorData.success && Array.isArray(tutorData.courses)) {
-          const base = 'https://wordpress-1537294-5934650.cloudwaysapps.com'
-          const normalized = tutorData.courses.map((c: any) => ({
-            id: c.id,
+      const [createdRes, tutorRes] = await Promise.all([
+        fetch('/api/course-builder/get-created-courses'),
+        fetch('/api/tutor-lms/get-courses')
+      ])
+      const createdData = await createdRes.json().catch(() => ({ success: false, courses: [] }))
+      const tutorData = await tutorRes.json().catch(() => ({ success: false, courses: [] }))
+
+      const byId = new Map<number, { id: number; title: string; link: string; date: string; status: string; excerpt?: string; permalink?: string; statistics?: any }>()
+
+      if (createdData.success && Array.isArray(createdData.courses)) {
+        for (const c of createdData.courses) {
+          if (c.id == null) continue
+          const id = Number(c.id)
+          byId.set(id, {
+            id,
             title: c.title || 'Untitled Course',
-            link: c.link || c.permalink || (c.id ? `${base}/wp-admin/post.php?post=${c.id}&action=edit` : ''),
+            link: c.permalink || `${BASE_URL}/wp-admin/post.php?post=${id}&action=edit`,
+            date: c.createdAt || '',
+            status: c.status || 'draft',
+            excerpt: c.description,
+            permalink: c.permalink,
+            statistics: c.statistics
+          })
+        }
+      }
+
+      if (tutorData.success && Array.isArray(tutorData.courses)) {
+        for (const c of tutorData.courses) {
+          if (c.id == null) continue
+          const id = Number(c.id)
+          if (byId.has(id)) continue
+          byId.set(id, {
+            id,
+            title: c.title || 'Untitled Course',
+            link: c.link || c.permalink || `${BASE_URL}/wp-admin/post.php?post=${id}&action=edit`,
             date: c.date || c.createdAt || '',
             status: c.status || 'draft',
             excerpt: c.excerpt,
-            permalink: c.permalink || c.link
-          }))
-          setCreatedCourses(normalized)
-        } else {
-          console.error('Failed to fetch courses from both sources:', data.message, tutorData.message)
-          setCreatedCourses([])
+            permalink: c.permalink || c.link,
+            statistics: c.statistics
+          })
         }
       }
+
+      const merged = Array.from(byId.values()).sort(
+        (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
+      )
+      setCreatedCourses(merged)
     } catch (error) {
       console.error('Error fetching courses:', error)
       setCreatedCourses([])
@@ -678,7 +696,7 @@ const AdminDashboard = () => {
                   
                   <div className="mt-4 space-y-2">
                     <a
-                      href={course.link || course.permalink || (course.id ? `https://wordpress-1537294-5934650.cloudwaysapps.com/wp-admin/post.php?post=${course.id}&action=edit` : '#')}
+                      href={course.link || (course.id ? `${BASE_URL}/wp-admin/post.php?post=${course.id}&action=edit` : '#')}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="block w-full text-center px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg"

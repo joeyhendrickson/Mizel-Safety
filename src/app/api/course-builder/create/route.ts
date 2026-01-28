@@ -154,14 +154,16 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
       timestamp: new Date().toISOString()
     })
 
-    // Persist course for dashboard "Created courses" (file locally, Supabase on Vercel).
+    const baseUrl = (process.env.TUTOR_BASE_URL || '').replace(/\/$/, '') || 'https://wordpress-1537294-5934650.cloudwaysapps.com'
+    const permalink = tutorResult.permalink || (tutorResult.courseId ? `${baseUrl}/wp-admin/post.php?post=${tutorResult.courseId}&action=edit` : '')
+
     const savedCourseData = {
       id: tutorResult.courseId,
       title: courseData.title,
       description: generateResult.courseStructure?.course?.description || '',
       createdAt: new Date().toISOString(),
       status: 'draft',
-      permalink: tutorResult.permalink,
+      permalink,
       statistics: generateResult.statistics
     }
 
@@ -171,19 +173,23 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
         const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || ''
         if (supabaseUrl && supabaseKey) {
           const supabase = createClient(supabaseUrl, supabaseKey)
-          await supabase.from('created_courses').upsert(
+          const { error } = await supabase.from('created_courses').upsert(
             {
               id: savedCourseData.id,
               title: savedCourseData.title,
               description: savedCourseData.description,
               created_at: savedCourseData.createdAt,
               status: savedCourseData.status,
-              permalink: savedCourseData.permalink,
-              statistics: savedCourseData.statistics
+              permalink: savedCourseData.permalink ?? null,
+              statistics: savedCourseData.statistics ?? null
             },
             { onConflict: 'id' }
           )
-          logDebug('✅ Course saved to created_courses (Supabase):', tutorResult.courseId)
+          if (error) {
+            logDebug('⚠️ Supabase created_courses upsert failed:', error.message, error.code)
+          } else {
+            logDebug('✅ Course saved to created_courses (Supabase):', tutorResult.courseId)
+          }
         } else {
           logDebug('Skipping created_courses save (Supabase not configured)')
         }
@@ -226,7 +232,7 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
         course: {
           id: tutorResult.courseId,
           title: courseData.title,
-          permalink: tutorResult.permalink,
+          permalink,
           statistics: generateResult.statistics,
           hasFullContent: true,
           includesCurriculum: true,

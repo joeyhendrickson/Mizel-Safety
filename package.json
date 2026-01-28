@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:course-e2e": "node scripts/test-course-e2e.mjs"
   },
   "dependencies": {
     "@pinecone-database/pinecone": "^6.1.2",
