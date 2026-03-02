@@ -137,7 +137,7 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
       throw new Error(detail)
     }
 
-    await safeSendProgress('course_created', 80, '✅ Comprehensive course created successfully in Tutor LMS')
+    await safeSendProgress('course_created', 80, '✅ Complete course created successfully in Tutor LMS')
 
     // Step 4: Finalize
     await safeSendProgress('finalizing', 90, '🎯 Finalizing course setup with all content...')
@@ -226,7 +226,7 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
     if (clientConnected) {
       const finalData = JSON.stringify({
         type: 'complete',
-        message: '🎉 Comprehensive course created successfully!',
+        message: '🎉 Complete course created successfully!',
         step: 'completed',
         progress: 100,
         course: {

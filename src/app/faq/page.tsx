@@ -41,8 +41,8 @@ const faqData: FAQItem[] = [
     category: "Training Timeline"
   },
   {
-    question: "Are your courses OSHA approved?",
-    answer: "Yes, all our OSHA training courses are developed in accordance with OSHA standards and are delivered by authorized OSHA outreach trainers. Upon successful completion, you'll receive an official OSHA completion card.",
+    question: "Do your courses meet and exceed OSHA training requirements?",
+    answer: "Yes, our courses meet and exceed OSHA training requirements. All our OSHA training courses are developed in accordance with OSHA standards and are delivered by authorized OSHA outreach trainers. Upon successful completion, you'll receive an official OSHA completion card.",
     category: "Certification"
   },
   {

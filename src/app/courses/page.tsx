@@ -131,7 +131,7 @@ export default function CoursesPage() {
             Safety Training Courses
           </h1>
           <p className="text-3xl mb-8 max-w-3xl mx-auto">
-            Comprehensive OSHA certification courses for your team. Digital and on-site training options available.
+            Extensive OSHA certification courses for your team. Digital and on-site training options available.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <button

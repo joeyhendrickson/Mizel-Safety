@@ -23,7 +23,7 @@ const SafetyTrainingHowItWorks = () => {
             </div>
             <h3 className="text-2xl font-bold text-gray-900 mb-4">Choose Your Training</h3>
             <p className="text-xl text-gray-600">
-              Select from our comprehensive catalog of OSHA-approved safety training courses designed for your industry and compliance needs.
+              Select from our comprehensive catalog of safety training courses that meet and exceed OSHA training requirements, designed for your industry and compliance needs.
             </p>
           </div>
 

@@ -372,14 +372,20 @@ const Chatbot = () => {
       <div className="fixed bottom-4 left-4 z-50">
         <button
           onClick={() => setIsChatbotOpen(true)}
-          className="relative bg-white p-4 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-gray-100"
+          className="mizel-icon-bg relative p-4 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
+          aria-label="Open chat"
         >
-          {/* Modern M Logo */}
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-blue-800 rounded-xl flex items-center justify-center shadow-lg">
-            <span className="text-white font-bold text-2xl">M</span>
-          </div>
-          {/* Subtle glow effect */}
-          <div className="absolute inset-0 w-12 h-12 bg-gradient-to-br from-blue-600 to-blue-800 rounded-xl opacity-20 blur-sm"></div>
+          {/* Mizel shield + M icon */}
+          <div
+            className="mizel-icon-bg w-12 h-12 min-w-12 min-h-12 rounded-xl overflow-hidden shadow-lg"
+            style={{
+              backgroundImage: 'url(/just-the-m.png)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              backgroundRepeat: 'no-repeat',
+            }}
+            aria-hidden
+          />
         </button>
       </div>
     )
@@ -533,12 +539,20 @@ const Chatbot = () => {
           <button
             onClick={() => handleSendMessage()}
             disabled={!inputValue.trim()}
-            className="relative px-3 py-2 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:shadow-md"
+            className="mizel-icon-bg relative px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:opacity-90"
+            aria-label="Send message"
           >
-            {/* Modern M Logo */}
-            <div className="w-6 h-6 bg-gradient-to-br from-blue-600 to-blue-800 rounded-md flex items-center justify-center shadow-sm">
-              <span className="text-white font-bold text-sm">M</span>
-            </div>
+            {/* Mizel shield + M icon */}
+            <div
+              className="mizel-icon-bg w-6 h-6 min-w-6 min-h-6 rounded-xl overflow-hidden shadow-lg"
+              style={{
+                backgroundImage: 'url(/just-the-m.png)',
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat',
+              }}
+              aria-hidden
+            />
           </button>
         </div>
       </div>

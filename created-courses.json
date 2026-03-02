@@ -163,5 +163,20 @@
       "totalQuestions": 60,
       "totalTags": 10
     }
+  },
+  {
+    "id": 634,
+    "title": "E2E Test Course 20260128004504",
+    "description": "E2E test course for dashboard and PPT export verification.",
+    "createdAt": "2026-01-28T00:46:01.826Z",
+    "status": "draft",
+    "permalink": "https://wordpress-1537294-5934650.cloudwaysapps.com/course/e2e-test-course-20260128004504/",
+    "statistics": {
+      "totalTopics": 2,
+      "totalLessons": 4,
+      "totalQuizzes": 2,
+      "totalQuestions": 40,
+      "totalTags": 10
+    }
   }
 ]

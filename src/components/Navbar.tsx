@@ -8,13 +8,19 @@ import { usePathname } from 'next/navigation'
 
 const Logo = () => (
   <Link href="/" className="flex items-center gap-3">
-    <div className="relative">
-      {/* Modern M Logo */}
-      <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-800 rounded-xl flex items-center justify-center shadow-lg">
-        <span className="text-white font-bold text-xl">M</span>
-      </div>
-      {/* Subtle glow effect */}
-      <div className="absolute inset-0 w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-800 rounded-xl opacity-20 blur-sm"></div>
+    {/* Same structure as chat icon */}
+    <div className="mizel-icon-bg relative p-1 rounded-lg shadow-lg">
+      <div
+        className="mizel-icon-bg w-8 h-8 min-w-8 min-h-8 rounded-lg overflow-hidden shadow-lg"
+        style={{
+          backgroundImage: 'url(/just-the-m.png)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }}
+        role="img"
+        aria-label="Mizel Safety"
+      />
     </div>
 
     <span className="text-2xl font-bold text-gray-900">Mizel Safety Consulting</span>

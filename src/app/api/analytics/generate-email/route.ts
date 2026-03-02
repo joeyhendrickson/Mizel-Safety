@@ -82,7 +82,7 @@ ${courseRecommendations}
 Here's what makes us different:
 • Expert-led training programs designed by industry professionals
 • Flexible delivery options: on-site, virtual, or hybrid
-• Comprehensive compliance tracking and reporting
+• Thorough compliance tracking and reporting
 • Custom training solutions tailored to your specific needs
 • Ongoing support and consultation
 

@@ -122,7 +122,7 @@ export default function Home() {
             Extensive Safety Training
           </h1>
           <p className="text-lg md:text-xl text-gray-600 mt-6 max-w-2xl mx-auto">
-            Comprehensive safety resource for digital courses and on-site trainings. Navigate our options with AI
+            Access fully customized, company and industry-specific courses. Our intelligent system adapts to your workforce, hazards, and operating environment to deliver custom training that doesn&apos;t just meet OSHA standards—it exceeds them.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row justify-center items-center gap-4">
             <Link 
@@ -216,13 +216,43 @@ export default function Home() {
           </section>
         )}
 
+        {/* Safety Training Statistics Section */}
+        <section className="py-16 bg-white border-t border-gray-100">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <h2 className="text-4xl font-bold text-gray-900 mb-4">Safety Training By the Numbers</h2>
+              <p className="text-lg text-gray-600 max-w-3xl mx-auto">
+                The data makes a compelling case for structured safety programs.
+              </p>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+              <div className="bg-blue-50 rounded-xl p-8 border border-blue-100">
+                <div className="text-5xl font-bold text-blue-600 mb-4">50%</div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3">Fewer Workplace Injuries</h3>
+                <p className="text-gray-700">
+                  Companies with proper safety training frameworks saw a 50% reduction in workplace injuries compared to those without structured programs. This translates directly to reduced Worker&apos;s Compensation claims and costs.
+                </p>
+              </div>
+              
+              <div className="bg-blue-50 rounded-xl p-8 border border-blue-100">
+                <div className="text-5xl font-bold text-blue-600 mb-4">$4.50 to $6</div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3">Return for Every Dollar Spent</h3>
+                <p className="text-gray-700">
+                  A Liberty Mutual study found employers saved almost $4.50 for every $1 spent on safety training, and almost 6:1 in General Industry specifically. That&apos;s an incredible ROI to make your business case for more structured training.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Why Choose Mizel Safety Consulting Section */}
         <section className="py-16 bg-gray-50">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <h2 className="text-4xl font-bold text-gray-900 mb-4">Why Choose Mizel Safety Consulting?</h2>
               <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-                Since 2020, Mizel Safety Consulting has helped 1,000+ professionals achieve their safety trainings. With over 50 specialized courses and certifications, we are your trusted partner for workplace safety compliance.
+                Since 2020, Mizel Safety Consulting has helped 1,000+ professionals achieve their safety trainings. With over 50 specialized courses and certifications, we are your trusted partner for workplace safety compliance. We don&apos;t just train workers—we educate them for prolonged performance.
               </p>
             </div>
             

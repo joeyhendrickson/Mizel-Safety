@@ -139,7 +139,7 @@ function generateEnterpriseResponse(query: string): string {
 🎯 **Customized Curriculum**: Tailored specifically for your industry, company culture, and compliance requirements
 📅 **Flexible Scheduling**: On-site training, virtual sessions, or hybrid delivery options
 👥 **Dedicated Account Management**: Your personal training coordinator
-📊 **Progress Tracking**: Comprehensive reporting and analytics dashboard
+📊 **Progress Tracking**: Thorough reporting and analytics dashboard
 💰 **Bulk Pricing**: Volume discounts for large teams (50+ employees)
 
 What industry are you in, and how many employees need training? I can provide a customized quote based on your specific needs.`
@@ -164,7 +164,7 @@ What's your current LMS system? I can provide specific integration details and p
     return `Perfect! For volume training, we offer significant savings:
 
 👥 **Volume Discounts**: Up to 40% off for teams of 100+ employees
-🏢 **Enterprise Packages**: Comprehensive training bundles for entire organizations
+🏢 **Enterprise Packages**: All-inclusive training bundles for entire organizations
 📚 **Course Libraries**: Access to our full catalog of 50+ safety courses
 🎯 **Custom Bundles**: Mix and match courses to meet your specific needs
 📊 **Centralized Management**: One dashboard to manage all employee training

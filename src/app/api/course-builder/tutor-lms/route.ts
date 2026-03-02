@@ -188,7 +188,7 @@ async function createCourse(config: TutorLMSConfig, courseData: any) {
       post_author: 1, // Default to user ID 1 (admin)
       course_level: sanitizedCourseData.difficulty,
       course_duration: sanitizedCourseData.duration,
-      course_benefits: `Comprehensive ${sanitizedCourseData.difficulty} level training course`,
+      course_benefits: `Complete ${sanitizedCourseData.difficulty} level training course`,
       course_requirements: 'Basic understanding of workplace safety',
       course_material_includes: `${sanitizedCourseData.totalPages} pages of content, ${sanitizedCourseData.totalQuizzes} quizzes`
     }

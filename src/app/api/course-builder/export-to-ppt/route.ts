@@ -751,7 +751,7 @@ IMPORTANT: Use ONLY the quiz information provided above.`
         content: [
           finalCourseDescription || 'Course content',
           'Professional safety training',
-          'Comprehensive curriculum'
+          'Complete curriculum'
         ],
         slideNumber: 1
       })
