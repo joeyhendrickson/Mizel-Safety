@@ -186,11 +186,14 @@ const CourseBuilder = () => {
     // Multi-call adds metadata generation call
     const totalCalls = useMultiCall ? numberOfBatches + 1 : 1
     
-    // Calculate costs per call
-    // GPT-4.1 pricing: $2.00 per million input tokens, $8.00 per million output tokens
-    const INPUT_COST_PER_MILLION = 2.00
-    const OUTPUT_COST_PER_MILLION = 8.00
-    
+    // GPT-5.6 Luna standard short-context pricing (OpenAI API)
+    // Long-context rates apply only when input > 272K tokens
+    const LUNA_INPUT_COST_PER_MILLION = 0.20
+    const LUNA_OUTPUT_COST_PER_MILLION = 1.20
+    const LUNA_LONG_INPUT_COST_PER_MILLION = 0.40
+    const LUNA_LONG_OUTPUT_COST_PER_MILLION = 1.80
+    const LONG_CONTEXT_INPUT_THRESHOLD = 272_000
+
     let totalInputTokens = 0
     let totalOutputTokens = 0
     
@@ -222,18 +225,22 @@ const CourseBuilder = () => {
       totalOutputTokens = estimatedOutputTokens
     }
     
-    // Image generation costs (gpt-image-2 estimate)
-    const GPT_IMAGE_COST_PER_IMAGE = 0.04
+    // Image generation: gpt-image-2 high quality ~1536x1024 (course featured/lesson images)
+    const GPT_IMAGE_COST_PER_IMAGE = 0.165
     let imageCost = 0
     if (courseData.generateFeaturedImage) {
       // 1 course image + 1 image per lesson
       const totalImages = 1 + totalLessons
       imageCost = totalImages * GPT_IMAGE_COST_PER_IMAGE
     }
+
+    const useLongContextRates = totalInputTokens > LONG_CONTEXT_INPUT_THRESHOLD
+    const inputRate = useLongContextRates ? LUNA_LONG_INPUT_COST_PER_MILLION : LUNA_INPUT_COST_PER_MILLION
+    const outputRate = useLongContextRates ? LUNA_LONG_OUTPUT_COST_PER_MILLION : LUNA_OUTPUT_COST_PER_MILLION
     
     // Calculate total cost
-    const inputCost = (totalInputTokens / 1_000_000) * INPUT_COST_PER_MILLION
-    const outputCost = (totalOutputTokens / 1_000_000) * OUTPUT_COST_PER_MILLION
+    const inputCost = (totalInputTokens / 1_000_000) * inputRate
+    const outputCost = (totalOutputTokens / 1_000_000) * outputRate
     const totalCost = inputCost + outputCost + imageCost
     
     return {
@@ -246,7 +253,11 @@ const CourseBuilder = () => {
       totalCost: totalCost,
       useMultiCall: useMultiCall,
       numberOfCalls: totalCalls,
-      estimatedOutputTokens: Math.round(estimatedOutputTokens)
+      estimatedOutputTokens: Math.round(estimatedOutputTokens),
+      inputRate,
+      outputRate,
+      useLongContextRates,
+      modelName: 'GPT-5.6 Luna',
     }
   }
 
@@ -608,6 +619,7 @@ const CourseBuilder = () => {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
                           Estimated Token Cost
+                          <span className="ml-2 font-normal text-blue-700">(GPT-5.6 Luna)</span>
                         </h5>
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
                           <div>
@@ -630,7 +642,7 @@ const CourseBuilder = () => {
                             <div>
                               <span className="text-gray-600">Images:</span>
                               <span className="ml-2 font-medium text-green-600">Disabled</span>
-                              <div className="text-green-600 text-xs">Saves ~${((1 + (courseData.numberOfTopics * courseData.lessonsPerTopic)) * 0.04).toFixed(2)}</div>
+                              <div className="text-green-600 text-xs">Saves ~${((1 + (courseData.numberOfTopics * courseData.lessonsPerTopic)) * 0.165).toFixed(2)}</div>
                             </div>
                           )}
                         </div>
@@ -647,6 +659,10 @@ const CourseBuilder = () => {
                             )}
                             {' • '}
                             <span>~{costEstimate.estimatedOutputTokens.toLocaleString()} output tokens</span>
+                          </div>
+                          <div className="mt-1 text-xs text-gray-500">
+                            Rates: ${costEstimate.inputRate.toFixed(2)}/1M input · ${costEstimate.outputRate.toFixed(2)}/1M output
+                            {costEstimate.useLongContextRates ? ' (long-context tier)' : ' (standard short-context)'}
                           </div>
                         </div>
                       </div>
