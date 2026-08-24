@@ -87,7 +87,7 @@ const CourseBuilder = () => {
     const costEstimate = calculateTokenCost()
     
     // Time estimates (in seconds)
-    // GPT-5.1 API processing time (not dependent on internet speed for most cases)
+    // GPT-5-mini API processing time (not dependent on internet speed for most cases)
     const GPT4_BASE_TIME = 5 // Base overhead per API call
     const GPT4_TIME_PER_1K_TOKENS = 2 // ~2 seconds per 1K output tokens
     
@@ -105,7 +105,7 @@ const CourseBuilder = () => {
     // Pinecone query (always happens)
     totalTime += PINECONE_QUERY_TIME
     
-    // GPT-5.1 generation time
+    // GPT-5-mini generation time
     if (costEstimate.useMultiCall) {
       // Metadata call
       totalTime += GPT4_BASE_TIME + (4000 / 1000) * GPT4_TIME_PER_1K_TOKENS
@@ -686,7 +686,7 @@ const CourseBuilder = () => {
                         </div>
                         <div className="text-xs text-purple-700 space-y-1">
                           <div className="flex justify-between">
-                            <span>GPT-5.1 Generation:</span>
+                            <span>GPT-5-mini Generation:</span>
                             <span>~{Math.round(timeEstimate.breakdown.gpt4)}s</span>
                           </div>
                           {timeEstimate.breakdown.dalle > 0 && (

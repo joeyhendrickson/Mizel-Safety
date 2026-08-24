@@ -42,9 +42,9 @@ export async function POST(request: NextRequest) {
 
         sendProgress(20, 'Generating content...', '🤖 Generating blog post content with AI...')
 
-        // Generate blog post content using GPT-5.1
+        // Generate blog post content using GPT-5-mini
         const contentResponse = await openai.chat.completions.create({
-          model: 'gpt-5.1',
+          model: 'gpt-5-mini',
           messages: [
             {
               role: 'system',

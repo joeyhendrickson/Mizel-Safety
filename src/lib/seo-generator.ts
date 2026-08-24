@@ -67,7 +67,7 @@ Return your response as a JSON object with these exact keys:
 }`
 
     const response = await openai.chat.completions.create({
-      model: 'gpt-5.1',
+      model: 'gpt-5-mini',
       messages: [
         {
           role: 'system',

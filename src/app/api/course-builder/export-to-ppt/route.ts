@@ -527,36 +527,16 @@ IMPORTANT: Use ONLY the lesson content provided above. Do not add external infor
           try {
             console.log(`Generating slide for lesson: ${lessonTitle}`)
             
-            // Try gpt-5-mini first, fallback to gpt-5.1 if not available
-            let completion
-            try {
-              completion = await openai.chat.completions.create({
-                model: "gpt-5-mini",
-                messages: [
-                  { role: "system", content: systemPrompt },
-                  { role: "user", content: userMessage }
-                ],
-                max_tokens: 1000,
-                temperature: 0.7,
-                response_format: { type: "json_object" }
-              })
-            } catch (modelError: any) {
-              // If gpt-5-mini fails, try gpt-5.1 as fallback
-              if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
-                console.log(`gpt-5-mini not available, trying gpt-5.1...`)
-                completion = await openai.chat.completions.create({
-                  model: "gpt-5.1",
-                  messages: [
-                    { role: "system", content: systemPrompt },
-                    { role: "user", content: userMessage }
-                  ],
-                  temperature: 0.7,
-                  response_format: { type: "json_object" }
-                })
-              } else {
-                throw modelError
-              }
-            }
+            const completion = await openai.chat.completions.create({
+              model: "gpt-5-mini",
+              messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: userMessage }
+              ],
+              max_tokens: 1000,
+              temperature: 0.7,
+              response_format: { type: "json_object" }
+            })
 
             const responseText = completion.choices[0]?.message?.content || ''
             console.log(`Received response for lesson ${lessonTitle}, length: ${responseText.length}`)
@@ -669,34 +649,16 @@ IMPORTANT: Use ONLY the quiz information provided above.`
           try {
             console.log(`Generating slide for quiz: ${quizTitle}`)
             
-            let completion
-            try {
-              completion = await openai.chat.completions.create({
-                model: "gpt-5-mini",
-                messages: [
-                  { role: "system", content: quizSystemPrompt },
-                  { role: "user", content: quizUserMessage }
-                ],
-                max_tokens: 1000,
-                temperature: 0.7,
-                response_format: { type: "json_object" }
-              })
-            } catch (modelError: any) {
-              if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
-                console.log(`gpt-5-mini not available, trying gpt-5.1...`)
-                completion = await openai.chat.completions.create({
-                  model: "gpt-5.1",
-                  messages: [
-                    { role: "system", content: quizSystemPrompt },
-                    { role: "user", content: quizUserMessage }
-                  ],
-                  temperature: 0.7,
-                  response_format: { type: "json_object" }
-                })
-              } else {
-                throw modelError
-              }
-            }
+            const completion = await openai.chat.completions.create({
+              model: "gpt-5-mini",
+              messages: [
+                { role: "system", content: quizSystemPrompt },
+                { role: "user", content: quizUserMessage }
+              ],
+              max_tokens: 1000,
+              temperature: 0.7,
+              response_format: { type: "json_object" }
+            })
 
             const responseText = completion.choices[0]?.message?.content || ''
             let quizSlideData

@@ -256,11 +256,11 @@ IMPORTANT REQUIREMENTS:
   * 15% open_ended (3 questions)
 - Base all content on the provided training materials from the knowledge base`
 
-    // Use GPT-4.1 for all courses - 32,767 output tokens, 1M context window, best for comprehensive content
+    // Use GPT-5-mini for all courses
     console.log('🤖 Calling OpenAI to generate comprehensive course structure...')
     console.log(`📏 Generating ${numberOfTopics} topics with ${lessonsPerTopic} lessons each = ${totalLessons} total lessons`)
     console.log(`📝 Each lesson: 400-600 words | Each quiz: 20 questions`)
-    console.log(`🤖 Using model: gpt-4.1 (32,767 output tokens, 1M context window)`)
+    console.log(`🤖 Using model: gpt-5-mini`)
     
     // Calculate estimated output tokens to determine if we need to split into multiple calls
     // Rough estimate: 500 words/lesson × 1.3 tokens/word + quiz questions + metadata
@@ -287,10 +287,10 @@ IMPORTANT REQUIREMENTS:
     // Single API call for smaller courses
     const maxTokens = Math.min(Math.max(estimatedOutputTokens * 1.2, 16384), MAX_TOKENS)
     
-    console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_tokens: ${maxTokens} (GPT-4.1 limit: 32,767)`)
+    console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_tokens: ${maxTokens}`)
     
     const completion = await openai.chat.completions.create({
-      model: "gpt-4.1", // GPT-4.1 - 32,767 output tokens, 1M context, best for all course sizes
+      model: "gpt-5-mini",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
@@ -648,7 +648,7 @@ Generate course metadata and a ${numberOfTopics}-topic outline with logical prog
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4.1",
+      model: "gpt-5-mini",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
@@ -763,7 +763,7 @@ Return JSON:
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4.1",
+      model: "gpt-5-mini",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
