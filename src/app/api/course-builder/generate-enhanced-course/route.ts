@@ -217,8 +217,7 @@ IMPORTANT REQUIREMENTS:
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
       ],
-      max_tokens: 16000,
-      temperature: 0.7
+      max_completion_tokens: 16000,
     })
 
     console.log('OpenAI API call completed')

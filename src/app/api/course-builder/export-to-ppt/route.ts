@@ -533,8 +533,7 @@ IMPORTANT: Use ONLY the lesson content provided above. Do not add external infor
                 { role: "system", content: systemPrompt },
                 { role: "user", content: userMessage }
               ],
-              max_tokens: 1000,
-              temperature: 0.7,
+              max_completion_tokens: 1000,
               response_format: { type: "json_object" }
             })
 
@@ -655,8 +654,7 @@ IMPORTANT: Use ONLY the quiz information provided above.`
                 { role: "system", content: quizSystemPrompt },
                 { role: "user", content: quizUserMessage }
               ],
-              max_tokens: 1000,
-              temperature: 0.7,
+              max_completion_tokens: 1000,
               response_format: { type: "json_object" }
             })
 

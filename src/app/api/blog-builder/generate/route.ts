@@ -69,7 +69,6 @@ Requirements:
 - Write plain text that will be converted to HTML`
             }
           ],
-          temperature: 0.7
         })
 
         const content = contentResponse.choices[0]?.message?.content || ''

@@ -287,7 +287,7 @@ IMPORTANT REQUIREMENTS:
     // Single API call for smaller courses
     const maxTokens = Math.min(Math.max(estimatedOutputTokens * 1.2, 16384), MAX_TOKENS)
     
-    console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_tokens: ${maxTokens}`)
+    console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_completion_tokens: ${maxTokens}`)
     
     const completion = await openai.chat.completions.create({
       model: "gpt-5.6-luna",
@@ -295,8 +295,7 @@ IMPORTANT REQUIREMENTS:
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
       ],
-      max_tokens: maxTokens, // Dynamically adjusted based on course size
-      temperature: 0.7,
+      max_completion_tokens: maxTokens, // Dynamically adjusted based on course size
       response_format: { type: "json_object" }
     })
     console.log('✅ OpenAI response received')
@@ -444,10 +443,11 @@ IMPORTANT REQUIREMENTS:
 
   } catch (error: any) {
     console.error('Enhanced course generation error:', error)
+    const detail = error?.message || error?.toString?.() || 'Unknown error'
     return {
       success: false,
-      message: 'Failed to generate enhanced course structure',
-      error: error.message || error.toString()
+      message: `Failed to generate enhanced course structure: ${detail}`,
+      error: detail
     }
   }
 }
@@ -653,8 +653,7 @@ Generate course metadata and a ${numberOfTopics}-topic outline with logical prog
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
       ],
-      max_tokens: 4096, // Metadata is smaller
-      temperature: 0.7,
+      max_completion_tokens: 4096, // Metadata is smaller
       response_format: { type: "json_object" }
     })
 
@@ -768,8 +767,7 @@ Return JSON:
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
       ],
-      max_tokens: 25000, // Enough for 3 topics with lessons and quizzes
-      temperature: 0.7,
+      max_completion_tokens: 25000, // Enough for 3 topics with lessons and quizzes
       response_format: { type: "json_object" }
     })
 

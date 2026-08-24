@@ -78,7 +78,6 @@ Return your response as a JSON object with these exact keys:
           content: prompt
         }
       ],
-      temperature: 0.7,
       response_format: { type: 'json_object' }
     })
 

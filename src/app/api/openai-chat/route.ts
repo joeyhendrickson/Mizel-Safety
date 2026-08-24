@@ -122,8 +122,7 @@ Your knowledge includes:
         },
         ...messages
       ],
-      max_tokens: 1500,
-      temperature: 0.7,
+      max_completion_tokens: 1500,
     })
 
     const reply = completion.choices[0]?.message?.content || 'Sorry, I could not generate a response.'

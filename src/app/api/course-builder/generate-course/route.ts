@@ -163,8 +163,7 @@ IMPORTANT:
           content: `Please create a comprehensive course based on these training materials:\n\n${contentText}\n\nCourse Requirements:\n- Title: ${courseData.title}\n- Description: ${courseData.description}\n- Duration: ${courseData.duration} hours\n- Difficulty: ${mappedDifficulty}\n- Total Pages: ${totalPages}\n- Quiz Frequency: Every ${courseData.quizFrequency} pages\n- Videos to integrate: ${courseData.videos.join(', ') || 'None'}\n\nPlease return the course structure as a JSON object following the exact format specified.`
         }
       ],
-      max_tokens: 8000,
-      temperature: 0.7,
+      max_completion_tokens: 8000,
     })
     console.log('OpenAI API call completed')
 
