@@ -223,9 +223,9 @@ IMPORTANT REQUIREMENTS:
       })
     } catch (modelError: any) {
       if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
-        console.log(`gpt-5.1 not available, trying gpt-4.1-mini...`)
+        console.log(`gpt-5.1 not available, trying gpt-5-mini...`)
         completion = await openai.chat.completions.create({
-          model: "gpt-4.1-mini",
+          model: "gpt-5-mini",
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userMessage }

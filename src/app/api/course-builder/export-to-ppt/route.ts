@@ -527,11 +527,11 @@ IMPORTANT: Use ONLY the lesson content provided above. Do not add external infor
           try {
             console.log(`Generating slide for lesson: ${lessonTitle}`)
             
-            // Try gpt-4.1-mini first, fallback to gpt-5.1 if not available
+            // Try gpt-5-mini first, fallback to gpt-5.1 if not available
             let completion
             try {
               completion = await openai.chat.completions.create({
-                model: "gpt-4.1-mini",
+                model: "gpt-5-mini",
                 messages: [
                   { role: "system", content: systemPrompt },
                   { role: "user", content: userMessage }
@@ -541,9 +541,9 @@ IMPORTANT: Use ONLY the lesson content provided above. Do not add external infor
                 response_format: { type: "json_object" }
               })
             } catch (modelError: any) {
-              // If gpt-4.1-mini fails, try gpt-5.1 as fallback
+              // If gpt-5-mini fails, try gpt-5.1 as fallback
               if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
-                console.log(`gpt-4.1-mini not available, trying gpt-5.1...`)
+                console.log(`gpt-5-mini not available, trying gpt-5.1...`)
                 completion = await openai.chat.completions.create({
                   model: "gpt-5.1",
                   messages: [
@@ -672,7 +672,7 @@ IMPORTANT: Use ONLY the quiz information provided above.`
             let completion
             try {
               completion = await openai.chat.completions.create({
-                model: "gpt-4.1-mini",
+                model: "gpt-5-mini",
                 messages: [
                   { role: "system", content: quizSystemPrompt },
                   { role: "user", content: quizUserMessage }
@@ -683,7 +683,7 @@ IMPORTANT: Use ONLY the quiz information provided above.`
               })
             } catch (modelError: any) {
               if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
-                console.log(`gpt-4.1-mini not available, trying gpt-5.1...`)
+                console.log(`gpt-5-mini not available, trying gpt-5.1...`)
                 completion = await openai.chat.completions.create({
                   model: "gpt-5.1",
                   messages: [

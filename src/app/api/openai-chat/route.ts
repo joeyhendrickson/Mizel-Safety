@@ -114,7 +114,7 @@ Your knowledge includes:
 
     // Use GPT-4.1 for chat completions
     const completion = await openai.chat.completions.create({
-      model: "gpt-4.1-mini",
+      model: "gpt-5-mini",
       messages: [
         {
           role: "system",

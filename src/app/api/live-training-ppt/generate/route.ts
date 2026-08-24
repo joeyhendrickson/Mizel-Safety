@@ -123,7 +123,7 @@ IMPORTANT:
       : `Please create a ${numberOfSlides}-slide presentation on the topic: ${title}\n\nDescription: ${description}\n\nNumber of slides: ${numberOfSlides}\n\nPlease return the slide structure as a JSON object following the exact format specified.`
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-4.1-mini",
+      model: "gpt-5-mini",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }

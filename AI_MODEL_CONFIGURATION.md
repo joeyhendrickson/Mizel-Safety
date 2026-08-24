@@ -3,7 +3,7 @@
 ## ⚠️ CRITICAL: Model Information
 
 ### Chat Model
-**Model:** `gpt-4.1-mini`  
+**Model:** `gpt-5-mini`  
 **NOT:** ~~gpt-4o-mini~~ (Never use this model)
 
 **Location:** `src/app/api/openai-chat/route.ts` line 117
@@ -19,7 +19,7 @@
 
 ## Why These Models?
 
-### GPT-4.1-mini
+### GPT-5-mini
 - Latest model with improved reasoning
 - Cost-effective for production use
 - Excellent performance with RAG context
