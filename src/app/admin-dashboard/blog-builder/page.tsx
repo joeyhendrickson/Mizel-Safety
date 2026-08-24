@@ -281,9 +281,9 @@ const BlogBuilder = () => {
     const inputCost = (estimatedInputTokens / 1_000_000) * INPUT_COST_PER_MILLION
     const outputCost = (estimatedOutputTokens / 1_000_000) * OUTPUT_COST_PER_MILLION
     
-    // Image generation cost (DALL-E 3: $0.04 per image for 1024x1024)
-    const DALL_E_COST_PER_IMAGE = 0.04
-    const imageCost = blogData.generateImage ? DALL_E_COST_PER_IMAGE : 0
+    // Image generation cost (gpt-image-2 estimate)
+    const GPT_IMAGE_COST_PER_IMAGE = 0.04
+    const imageCost = blogData.generateImage ? GPT_IMAGE_COST_PER_IMAGE : 0
     
     const totalCost = inputCost + outputCost + imageCost
     
@@ -513,7 +513,7 @@ const BlogBuilder = () => {
                         </div>
                         <p className="text-xs text-gray-500 mt-2">
                           {blogData.generateImage 
-                            ? 'Includes AI-generated image (DALL-E 3)'
+                            ? 'Includes AI-generated image (GPT Image 2)'
                             : blogData.uploadedImage 
                             ? 'Using uploaded image (no AI image cost)'
                             : 'No image will be included'}

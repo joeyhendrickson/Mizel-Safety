@@ -87,12 +87,12 @@ const CourseBuilder = () => {
     const costEstimate = calculateTokenCost()
     
     // Time estimates (in seconds)
-    // GPT-5-mini API processing time (not dependent on internet speed for most cases)
+    // GPT-5.6 Luna API processing time (not dependent on internet speed for most cases)
     const GPT4_BASE_TIME = 5 // Base overhead per API call
     const GPT4_TIME_PER_1K_TOKENS = 2 // ~2 seconds per 1K output tokens
     
-    // DALL-E image generation time
-    const DALL_E_TIME_PER_IMAGE = 15 // ~15 seconds per image
+    // GPT image generation time
+    const GPT_IMAGE_TIME_PER_IMAGE = 15 // ~15 seconds per image
     
     // WordPress upload time (depends on internet speed)
     const WORDPRESS_UPLOAD_TIME_PER_IMAGE = Math.max(2, 10 / (internetSpeed / 10)) // 2-10 seconds depending on speed
@@ -105,7 +105,7 @@ const CourseBuilder = () => {
     // Pinecone query (always happens)
     totalTime += PINECONE_QUERY_TIME
     
-    // GPT-5-mini generation time
+    // GPT-5.6 Luna generation time
     if (costEstimate.useMultiCall) {
       // Metadata call
       totalTime += GPT4_BASE_TIME + (4000 / 1000) * GPT4_TIME_PER_1K_TOKENS
@@ -125,10 +125,10 @@ const CourseBuilder = () => {
       totalTime += GPT4_BASE_TIME + (costEstimate.estimatedOutputTokens / 1000) * GPT4_TIME_PER_1K_TOKENS
     }
     
-    // DALL-E image generation (if enabled)
+    // GPT image generation (if enabled)
     if (courseData.generateFeaturedImage) {
       const totalImages = 1 + totalLessons // 1 course + 1 per lesson
-      totalTime += totalImages * DALL_E_TIME_PER_IMAGE
+      totalTime += totalImages * GPT_IMAGE_TIME_PER_IMAGE
       totalTime += totalImages * WORDPRESS_UPLOAD_TIME_PER_IMAGE // Upload time
     } else if (courseData.searchImages) {
       // Image search is faster (just API calls, no generation)
@@ -147,8 +147,8 @@ const CourseBuilder = () => {
       seconds: Math.round(totalTime % 60),
       breakdown: {
         pinecone: PINECONE_QUERY_TIME,
-        gpt4: Math.round(totalTime - PINECONE_QUERY_TIME - (courseData.generateFeaturedImage ? (1 + totalLessons) * (DALL_E_TIME_PER_IMAGE + WORDPRESS_UPLOAD_TIME_PER_IMAGE) : 0) - (WORDPRESS_CREATION_TIME * (1 + courseData.numberOfTopics + totalLessons + courseData.numberOfTopics))),
-        dalle: courseData.generateFeaturedImage ? (1 + totalLessons) * DALL_E_TIME_PER_IMAGE : 0,
+        gpt4: Math.round(totalTime - PINECONE_QUERY_TIME - (courseData.generateFeaturedImage ? (1 + totalLessons) * (GPT_IMAGE_TIME_PER_IMAGE + WORDPRESS_UPLOAD_TIME_PER_IMAGE) : 0) - (WORDPRESS_CREATION_TIME * (1 + courseData.numberOfTopics + totalLessons + courseData.numberOfTopics))),
+        gptImage: courseData.generateFeaturedImage ? (1 + totalLessons) * GPT_IMAGE_TIME_PER_IMAGE : 0,
         wordpress: Math.round((courseData.generateFeaturedImage ? (1 + totalLessons) * WORDPRESS_UPLOAD_TIME_PER_IMAGE : 0) + (WORDPRESS_CREATION_TIME * (1 + courseData.numberOfTopics + totalLessons + courseData.numberOfTopics)))
       }
     }
@@ -222,13 +222,13 @@ const CourseBuilder = () => {
       totalOutputTokens = estimatedOutputTokens
     }
     
-    // Image generation costs (DALL-E 3: ~$0.04 per image)
-    const DALL_E_COST_PER_IMAGE = 0.04
+    // Image generation costs (gpt-image-2 estimate)
+    const GPT_IMAGE_COST_PER_IMAGE = 0.04
     let imageCost = 0
     if (courseData.generateFeaturedImage) {
       // 1 course image + 1 image per lesson
       const totalImages = 1 + totalLessons
-      imageCost = totalImages * DALL_E_COST_PER_IMAGE
+      imageCost = totalImages * GPT_IMAGE_COST_PER_IMAGE
     }
     
     // Calculate total cost
@@ -518,7 +518,7 @@ const CourseBuilder = () => {
                         />
                         <span className="ml-3">
                           <span className="text-sm font-medium text-gray-700">Generate Images</span>
-                          <p className="text-xs text-gray-500">AI will generate new featured images for the course and each lesson using DALL-E.</p>
+                          <p className="text-xs text-gray-500">AI will generate new featured images for the course and each lesson using GPT Image 2.</p>
                         </span>
                       </label>
                       
@@ -622,7 +622,7 @@ const CourseBuilder = () => {
                           </div>
                           {costEstimate.imageCost > 0 ? (
                             <div>
-                              <span className="text-gray-600">Images (DALL-E):</span>
+                              <span className="text-gray-600">Images (GPT Image 2):</span>
                               <span className="ml-2 font-medium text-gray-900">{1 + (courseData.numberOfTopics * courseData.lessonsPerTopic)}</span>
                               <div className="text-gray-500">${costEstimate.imageCost.toFixed(2)}</div>
                             </div>
@@ -686,13 +686,13 @@ const CourseBuilder = () => {
                         </div>
                         <div className="text-xs text-purple-700 space-y-1">
                           <div className="flex justify-between">
-                            <span>GPT-5-mini Generation:</span>
+                            <span>GPT-5.6 Luna Generation:</span>
                             <span>~{Math.round(timeEstimate.breakdown.gpt4)}s</span>
                           </div>
-                          {timeEstimate.breakdown.dalle > 0 && (
+                          {timeEstimate.breakdown.gptImage > 0 && (
                             <div className="flex justify-between">
-                              <span>DALL-E Image Generation:</span>
-                              <span>~{Math.round(timeEstimate.breakdown.dalle)}s</span>
+                              <span>GPT Image 2 Generation:</span>
+                              <span>~{Math.round(timeEstimate.breakdown.gptImage)}s</span>
                             </div>
                           )}
                           <div className="flex justify-between">

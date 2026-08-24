@@ -154,38 +154,18 @@ IMPORTANT:
 
     // Generate the course structure
     console.log('Calling OpenAI API...')
-    let completion
-    try {
-      completion = await openai.chat.completions.create({
-        model: "gpt-5.1",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { 
-            role: "user", 
-            content: `Please create a comprehensive course based on these training materials:\n\n${contentText}\n\nCourse Requirements:\n- Title: ${courseData.title}\n- Description: ${courseData.description}\n- Duration: ${courseData.duration} hours\n- Difficulty: ${mappedDifficulty}\n- Total Pages: ${totalPages}\n- Quiz Frequency: Every ${courseData.quizFrequency} pages\n- Videos to integrate: ${courseData.videos.join(', ') || 'None'}\n\nPlease return the course structure as a JSON object following the exact format specified.`
-          }
-        ],
-        temperature: 0.7,
-      })
-    } catch (modelError: any) {
-      if (modelError.message?.includes('model') || modelError.code === 'model_not_found') {
-        console.log(`gpt-5.1 not available, trying gpt-5-mini...`)
-        completion = await openai.chat.completions.create({
-          model: "gpt-5-mini",
-          messages: [
-            { role: "system", content: systemPrompt },
-            { 
-              role: "user", 
-              content: `Please create a comprehensive course based on these training materials:\n\n${contentText}\n\nCourse Requirements:\n- Title: ${courseData.title}\n- Description: ${courseData.description}\n- Duration: ${courseData.duration} hours\n- Difficulty: ${mappedDifficulty}\n- Total Pages: ${totalPages}\n- Quiz Frequency: Every ${courseData.quizFrequency} pages\n- Videos to integrate: ${courseData.videos.join(', ') || 'None'}\n\nPlease return the course structure as a JSON object following the exact format specified.`
-            }
-          ],
-          max_tokens: 8000,
-          temperature: 0.7,
-        })
-      } else {
-        throw modelError
-      }
-    }
+    const completion = await openai.chat.completions.create({
+      model: "gpt-5.6-luna",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { 
+          role: "user", 
+          content: `Please create a comprehensive course based on these training materials:\n\n${contentText}\n\nCourse Requirements:\n- Title: ${courseData.title}\n- Description: ${courseData.description}\n- Duration: ${courseData.duration} hours\n- Difficulty: ${mappedDifficulty}\n- Total Pages: ${totalPages}\n- Quiz Frequency: Every ${courseData.quizFrequency} pages\n- Videos to integrate: ${courseData.videos.join(', ') || 'None'}\n\nPlease return the course structure as a JSON object following the exact format specified.`
+        }
+      ],
+      max_tokens: 8000,
+      temperature: 0.7,
+    })
     console.log('OpenAI API call completed')
 
     const responseText = completion.choices[0]?.message?.content || ''

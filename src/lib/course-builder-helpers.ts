@@ -256,11 +256,11 @@ IMPORTANT REQUIREMENTS:
   * 15% open_ended (3 questions)
 - Base all content on the provided training materials from the knowledge base`
 
-    // Use GPT-5-mini for all courses
+    // Use GPT-5.6 Luna for all courses
     console.log('🤖 Calling OpenAI to generate comprehensive course structure...')
     console.log(`📏 Generating ${numberOfTopics} topics with ${lessonsPerTopic} lessons each = ${totalLessons} total lessons`)
     console.log(`📝 Each lesson: 400-600 words | Each quiz: 20 questions`)
-    console.log(`🤖 Using model: gpt-5-mini`)
+    console.log(`🤖 Using model: gpt-5.6-luna`)
     
     // Calculate estimated output tokens to determine if we need to split into multiple calls
     // Rough estimate: 500 words/lesson × 1.3 tokens/word + quiz questions + metadata
@@ -290,7 +290,7 @@ IMPORTANT REQUIREMENTS:
     console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_tokens: ${maxTokens}`)
     
     const completion = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+      model: "gpt-5.6-luna",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
@@ -648,7 +648,7 @@ Generate course metadata and a ${numberOfTopics}-topic outline with logical prog
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+      model: "gpt-5.6-luna",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
@@ -763,7 +763,7 @@ Return JSON:
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+      model: "gpt-5.6-luna",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
@@ -1387,7 +1387,7 @@ export async function searchWordPressMedia(params: {
   }
 }
 
-// Generate professional featured image using DALL-E
+// Generate professional featured image using GPT Image 2
 export async function generateFeaturedImage(params: {
   title: string
   description: string
@@ -1409,21 +1409,23 @@ export async function generateFeaturedImage(params: {
     logDebug(`🎨 Generating ${params.type} image:`, { title: params.title })
     
     const imageResponse = await openai.images.generate({
-      model: "dall-e-3",
+      model: "gpt-image-2-2026-04-21",
       prompt: imagePrompt,
       n: 1,
-      size: "1792x1024", // Wide format, professional aspect ratio
-      quality: "hd",
-      style: "natural" // Professional, realistic style
+      size: "1536x1024",
+      quality: "high",
     })
     
-    const imageUrl = imageResponse.data[0]?.url
+    const imageBase64 = imageResponse.data?.[0]?.b64_json
     
-    if (!imageUrl) {
-      throw new Error('No image URL returned from DALL-E')
+    if (!imageBase64) {
+      throw new Error('No image data returned from gpt-image-2')
     }
     
-    logDebug(`✅ Generated ${params.type} image:`, imageUrl)
+    // Data URL so WordPress upload can decode without a remote fetch
+    const imageUrl = `data:image/png;base64,${imageBase64}`
+    
+    logDebug(`✅ Generated ${params.type} image (base64, ${imageBase64.length} chars)`)
     
     return {
       success: true,
@@ -1448,13 +1450,22 @@ export async function uploadImageToWordPress(params: {
   try {
     logDebug('📤 Uploading image to WordPress:', params.title)
     
-    // Download the image from DALL-E URL
-    const imageResponse = await fetch(params.imageUrl)
-    if (!imageResponse.ok) {
-      throw new Error(`Failed to download image: ${imageResponse.status}`)
+    let imageBuffer: Buffer
+    if (params.imageUrl.startsWith('data:')) {
+      const base64 = params.imageUrl.split(',')[1]
+      if (!base64) {
+        throw new Error('Invalid data URL for image upload')
+      }
+      imageBuffer = Buffer.from(base64, 'base64')
+    } else {
+      // Download the image from a remote URL
+      const imageResponse = await fetch(params.imageUrl)
+      if (!imageResponse.ok) {
+        throw new Error(`Failed to download image: ${imageResponse.status}`)
+      }
+      imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
     }
     
-    const imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
     const fileName = `${params.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`
     
     // Create form-data for WordPress media upload

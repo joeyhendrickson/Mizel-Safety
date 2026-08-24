@@ -91,7 +91,7 @@ The processed documents are used by the AI chatbot:
 - **Google Drive API**: File access and download
 - **OpenAI API**: 
   - Text embeddings: `text-embedding-3-small` model
-  - Chat completions: `gpt-5-mini` model (NOT gpt-4o-mini)
+  - Chat completions: `gpt-5.6-luna` model (NOT gpt-4o-mini)
 - **Pinecone**: Vector database storage and semantic search
 - **Python libraries**: Document processing (docx, PyPDF2, pptx, antiword)
 

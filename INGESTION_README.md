@@ -100,7 +100,7 @@ The pipeline uses these settings for text chunking:
 - **Chunk Size**: 700 tokens (approximately 800 characters)
 - **Overlap**: 150 tokens
 - **Embedding Model**: `text-embedding-3-small` (1536 dimensions)
-- **Chat Model**: `gpt-5-mini` (NOT gpt-4o-mini)
+- **Chat Model**: `gpt-5.6-luna` (NOT gpt-4o-mini)
 
 ## 📁 Supported File Types
 

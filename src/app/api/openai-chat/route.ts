@@ -112,9 +112,9 @@ Your knowledge includes:
       systemContent += `\n\nBe professional, accurate, and helpful. Provide detailed safety guidance and recommend appropriate training when relevant.`
     }
 
-    // Use GPT-4.1 for chat completions
+    // Use GPT-5.6 Luna for chat completions
     const completion = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+      model: "gpt-5.6-luna",
       messages: [
         {
           role: "system",

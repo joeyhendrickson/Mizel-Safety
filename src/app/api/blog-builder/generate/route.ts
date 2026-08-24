@@ -42,9 +42,9 @@ export async function POST(request: NextRequest) {
 
         sendProgress(20, 'Generating content...', '🤖 Generating blog post content with AI...')
 
-        // Generate blog post content using GPT-5-mini
+        // Generate blog post content using GPT-5.6 Luna
         const contentResponse = await openai.chat.completions.create({
-          model: 'gpt-5-mini',
+          model: 'gpt-5.6-luna',
           messages: [
             {
               role: 'system',
@@ -85,22 +85,53 @@ Requirements:
         let featuredImageAlt = title
 
         if (generateImage) {
-          // Generate image using DALL-E
+          // Generate image using gpt-image-2
           try {
             const imageResponse = await openai.images.generate({
-              model: 'dall-e-3',
+              model: 'gpt-image-2-2026-04-21',
               prompt: `Professional blog post featured image for: ${title}. ${description}. Style: clean, modern, professional, suitable for workplace safety blog.`,
               size: '1024x1024',
-              quality: 'standard',
+              quality: 'high',
               n: 1
             })
 
-            featuredImageUrl = imageResponse.data[0]?.url || ''
-            
-            if (!featuredImageUrl) {
+            const imageBase64 = imageResponse.data?.[0]?.b64_json
+
+            if (!imageBase64) {
               sendProgress(60, 'Image generation failed, continuing...', '⚠️ Image generation failed, continuing without image')
             } else {
-              sendProgress(60, 'Image generated', '✅ AI image generated successfully')
+              // Upload generated image to Supabase storage
+              const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.png`
+              const filePath = `blog-images/${fileName}`
+              const buffer = Buffer.from(imageBase64, 'base64')
+
+              try {
+                const { error: uploadError } = await supabase.storage
+                  .from('blog-images')
+                  .upload(filePath, buffer, {
+                    contentType: 'image/png',
+                    upsert: false
+                  })
+
+                if (uploadError) {
+                  if (uploadError.message?.includes('Bucket not found') || uploadError.message?.includes('not found')) {
+                    sendProgress(60, 'Storage bucket not found', '⚠️ Blog images storage bucket not found. Continuing without image.')
+                  } else {
+                    console.error('Upload error:', uploadError)
+                    sendProgress(60, 'Image upload failed', `⚠️ Image upload failed: ${uploadError.message}. Continuing without image.`)
+                  }
+                } else {
+                  const { data: urlData } = supabase.storage
+                    .from('blog-images')
+                    .getPublicUrl(filePath)
+
+                  featuredImageUrl = urlData.publicUrl
+                  sendProgress(60, 'Image generated', '✅ AI image generated and uploaded successfully')
+                }
+              } catch (storageError: any) {
+                console.error('Storage error:', storageError)
+                sendProgress(60, 'Image upload failed', `⚠️ Image upload failed: ${storageError.message}. Continuing without image.`)
+              }
             }
           } catch (imageError: any) {
             console.error('Image generation error:', imageError)

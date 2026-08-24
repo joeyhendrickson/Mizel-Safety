@@ -528,7 +528,7 @@ IMPORTANT: Use ONLY the lesson content provided above. Do not add external infor
             console.log(`Generating slide for lesson: ${lessonTitle}`)
             
             const completion = await openai.chat.completions.create({
-              model: "gpt-5-mini",
+              model: "gpt-5.6-luna",
               messages: [
                 { role: "system", content: systemPrompt },
                 { role: "user", content: userMessage }
@@ -650,7 +650,7 @@ IMPORTANT: Use ONLY the quiz information provided above.`
             console.log(`Generating slide for quiz: ${quizTitle}`)
             
             const completion = await openai.chat.completions.create({
-              model: "gpt-5-mini",
+              model: "gpt-5.6-luna",
               messages: [
                 { role: "system", content: quizSystemPrompt },
                 { role: "user", content: quizUserMessage }

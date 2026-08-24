@@ -3,7 +3,7 @@
 ## ⚠️ CRITICAL: Model Information
 
 ### Chat Model
-**Model:** `gpt-5-mini`  
+**Model:** `gpt-5.6-luna`  
 **NOT:** ~~gpt-4o-mini~~ (Never use this model)
 
 **Location:** `src/app/api/openai-chat/route.ts` line 117
@@ -19,10 +19,10 @@
 
 ## Why These Models?
 
-### GPT-5-mini
-- Latest model with improved reasoning
-- Cost-effective for production use
-- Excellent performance with RAG context
+### GPT-5.6 Luna
+- Cost-efficient model for high-volume chat workloads
+- Strong reasoning for RAG-backed safety Q&A
+- Excellent performance with knowledge-base context
 
 ### text-embedding-3-small
 - Matches the embeddings created during document ingestion
