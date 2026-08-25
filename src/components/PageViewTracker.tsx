@@ -45,7 +45,7 @@ export default function PageViewTracker() {
           pageType = 'homepage'
         }
 
-        // Track page view
+        // Track page view (analytics is best-effort; ignore non-OK responses)
         await fetch('/api/analytics/track-pageview', {
           method: 'POST',
           headers: {
@@ -58,7 +58,7 @@ export default function PageViewTracker() {
             session_id: sessionId,
             referrer: referrer,
           }),
-        })
+        }).catch(() => undefined)
       } catch (error) {
         // Silently fail - don't interrupt user experience
         console.error('Error tracking page view:', error)

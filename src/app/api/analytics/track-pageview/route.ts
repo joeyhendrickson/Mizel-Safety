@@ -1,8 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabaseClient'
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
+const supabaseServiceKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || ''
+
+const supabase =
+  supabaseUrl && supabaseServiceKey
+    ? createClient(supabaseUrl, supabaseServiceKey)
+    : null
+
+function parseIp(request: NextRequest): string | null {
+  const forwarded = request.headers.get('x-forwarded-for')
+  const raw = forwarded
+    ? forwarded.split(',')[0]?.trim()
+    : request.headers.get('x-real-ip')?.trim()
+
+  if (!raw) return null
+  // page_views.ip_address is INET — reject placeholders / invalid values
+  if (raw === 'unknown' || raw === '::1') return raw === '::1' ? '::1' : null
+  // Basic IPv4 / IPv6 sanity check
+  if (/^[\d.]+$/.test(raw) || raw.includes(':')) return raw
+  return null
+}
 
 export async function POST(request: NextRequest) {
   try {
+    if (!supabase) {
+      // Soft-fail so the client doesn't log 500s when analytics isn't configured
+      return NextResponse.json({ success: false, message: 'Analytics unavailable' })
+    }
+
     const body = await request.json()
     const { page_url, page_title, page_type, session_id, referrer } = body
 
@@ -13,52 +41,39 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Get client IP and user agent
-    const forwarded = request.headers.get('x-forwarded-for')
-    const ip = forwarded ? forwarded.split(',')[0] : request.headers.get('x-real-ip') || 'unknown'
-    const userAgent = request.headers.get('user-agent') || 'unknown'
-    const referrerHeader = request.headers.get('referer') || referrer || ''
+    const ip = parseIp(request)
+    const userAgent = request.headers.get('user-agent') || null
+    const referrerHeader = request.headers.get('referer') || referrer || null
 
-    // Get user ID if authenticated (optional)
-    let userId = null
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      userId = user?.id || null
-    } catch (authError) {
-      // User not authenticated, continue without user ID
+    const insertPayload: Record<string, unknown> = {
+      page_url,
+      page_title: page_title || null,
+      page_type: page_type || null,
+      user_id: null,
+      session_id: session_id || null,
+      user_agent: userAgent,
+      referrer: referrerHeader,
     }
 
-    // Record page view
-    const { error: pageViewError } = await supabase
-      .from('page_views')
-      .insert({
-        page_url: page_url,
-        page_title: page_title || null,
-        page_type: page_type || null,
-        user_id: userId,
-        session_id: session_id || null,
-        ip_address: ip,
-        user_agent: userAgent,
-        referrer: referrerHeader
-      })
+    if (ip) {
+      insertPayload.ip_address = ip
+    }
+
+    const { error: pageViewError } = await supabase.from('page_views').insert(insertPayload)
 
     if (pageViewError) {
       console.error('Error recording page view:', pageViewError)
-      // Don't fail the request if analytics fails
-      return NextResponse.json({ 
-        success: false, 
+      // Soft-fail — analytics must not break the site experience
+      return NextResponse.json({
+        success: false,
         message: 'Failed to record page view',
-        error: pageViewError.message 
-      }, { status: 500 })
+        error: pageViewError.message,
+      })
     }
 
     return NextResponse.json({ success: true })
-
   } catch (error) {
     console.error('Analytics tracking error:', error)
-    return NextResponse.json(
-      { success: false, message: 'Internal server error' },
-      { status: 500 }
-    )
+    return NextResponse.json({ success: false, message: 'Internal server error' })
   }
-} 
+}
