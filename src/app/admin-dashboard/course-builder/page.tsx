@@ -87,7 +87,7 @@ const CourseBuilder = () => {
     const costEstimate = calculateTokenCost()
     
     // Time estimates (in seconds)
-    // GPT-5.6 Luna API processing time (not dependent on internet speed for most cases)
+    // GPT-5.6 Terra API processing time (not dependent on internet speed for most cases)
     const GPT4_BASE_TIME = 5 // Base overhead per API call
     const GPT4_TIME_PER_1K_TOKENS = 2 // ~2 seconds per 1K output tokens
     
@@ -105,7 +105,7 @@ const CourseBuilder = () => {
     // Pinecone query (always happens)
     totalTime += PINECONE_QUERY_TIME
     
-    // GPT-5.6 Luna generation time
+    // GPT-5.6 Terra generation time
     if (costEstimate.useMultiCall) {
       // Metadata call
       totalTime += GPT4_BASE_TIME + (4000 / 1000) * GPT4_TIME_PER_1K_TOKENS
@@ -186,12 +186,12 @@ const CourseBuilder = () => {
     // Multi-call adds metadata generation call
     const totalCalls = useMultiCall ? numberOfBatches + 1 : 1
     
-    // GPT-5.6 Luna standard short-context pricing (OpenAI API)
+    // GPT-5.6 Terra standard short-context pricing (OpenAI API)
     // Long-context rates apply only when input > 272K tokens
-    const LUNA_INPUT_COST_PER_MILLION = 0.20
-    const LUNA_OUTPUT_COST_PER_MILLION = 1.20
-    const LUNA_LONG_INPUT_COST_PER_MILLION = 0.40
-    const LUNA_LONG_OUTPUT_COST_PER_MILLION = 1.80
+    const TERRA_INPUT_COST_PER_MILLION = 2.00
+    const TERRA_OUTPUT_COST_PER_MILLION = 12.00
+    const TERRA_LONG_INPUT_COST_PER_MILLION = 4.00
+    const TERRA_LONG_OUTPUT_COST_PER_MILLION = 18.00
     const LONG_CONTEXT_INPUT_THRESHOLD = 272_000
 
     let totalInputTokens = 0
@@ -235,8 +235,8 @@ const CourseBuilder = () => {
     }
 
     const useLongContextRates = totalInputTokens > LONG_CONTEXT_INPUT_THRESHOLD
-    const inputRate = useLongContextRates ? LUNA_LONG_INPUT_COST_PER_MILLION : LUNA_INPUT_COST_PER_MILLION
-    const outputRate = useLongContextRates ? LUNA_LONG_OUTPUT_COST_PER_MILLION : LUNA_OUTPUT_COST_PER_MILLION
+    const inputRate = useLongContextRates ? TERRA_LONG_INPUT_COST_PER_MILLION : TERRA_INPUT_COST_PER_MILLION
+    const outputRate = useLongContextRates ? TERRA_LONG_OUTPUT_COST_PER_MILLION : TERRA_OUTPUT_COST_PER_MILLION
     
     // Calculate total cost
     const inputCost = (totalInputTokens / 1_000_000) * inputRate
@@ -257,7 +257,7 @@ const CourseBuilder = () => {
       inputRate,
       outputRate,
       useLongContextRates,
-      modelName: 'GPT-5.6 Luna',
+      modelName: 'GPT-5.6 Terra',
     }
   }
 
@@ -629,7 +629,7 @@ const CourseBuilder = () => {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
                           Estimated Token Cost
-                          <span className="ml-2 font-normal text-blue-700">(GPT-5.6 Luna)</span>
+                          <span className="ml-2 font-normal text-blue-700">(GPT-5.6 Terra)</span>
                         </h5>
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
                           <div>
@@ -712,7 +712,7 @@ const CourseBuilder = () => {
                         </div>
                         <div className="text-xs text-purple-700 space-y-1">
                           <div className="flex justify-between">
-                            <span>GPT-5.6 Luna Generation:</span>
+                            <span>GPT-5.6 Terra Generation:</span>
                             <span>~{Math.round(timeEstimate.breakdown.gpt4)}s</span>
                           </div>
                           {timeEstimate.breakdown.gptImage > 0 && (

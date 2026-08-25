@@ -155,7 +155,7 @@ IMPORTANT:
     // Generate the course structure
     console.log('Calling OpenAI API...')
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.6-luna",
+      model: "gpt-5.6-terra",
       reasoning_effort: "none",
       messages: [
         { role: "system", content: systemPrompt },

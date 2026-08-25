@@ -9,11 +9,10 @@ function logDebug(message: string, data?: any) {
 }
 
 /**
- * GPT-5.6 Luna defaults for Chat Completions.
- * reasoning_effort "none" is required so max_completion_tokens are spent on
- * visible JSON output instead of hidden reasoning (which returns empty content).
+ * GPT-5.6 Terra for course generation (better structure fidelity than Luna).
+ * reasoning_effort "none" keeps max_completion_tokens on visible JSON output.
  */
-const LUNA_MODEL = 'gpt-5.6-luna' as const
+const COURSE_MODEL = 'gpt-5.6-terra' as const
 
 function extractJsonObject(text: string): any {
   const trimmed = (text || '').trim()
@@ -288,11 +287,11 @@ IMPORTANT REQUIREMENTS:
   * 15% open_ended (3 questions)
 - Base all content on the provided training materials from the knowledge base`
 
-    // Use GPT-5.6 Luna for all courses
+    // Use GPT-5.6 Terra for all courses
     console.log('🤖 Calling OpenAI to generate comprehensive course structure...')
     console.log(`📏 Generating ${numberOfTopics} topics with ${lessonsPerTopic} lessons each = ${totalLessons} total lessons`)
     console.log(`📝 Each lesson: 400-600 words | Each quiz: 20 questions`)
-    console.log(`🤖 Using model: gpt-5.6-luna`)
+    console.log(`🤖 Using model: gpt-5.6-terra`)
     
     // Calculate estimated output tokens to determine if we need to split into multiple calls
     // Rough estimate: 500 words/lesson × 1.3 tokens/word + quiz questions + metadata
@@ -322,7 +321,7 @@ IMPORTANT REQUIREMENTS:
     console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_completion_tokens: ${maxTokens}`)
     
     const completion = await openai.chat.completions.create({
-      model: LUNA_MODEL,
+      model: COURSE_MODEL,
       reasoning_effort: 'none',
       messages: [
         { role: "system", content: systemPrompt },
@@ -688,7 +687,7 @@ Generate course metadata and a ${numberOfTopics}-topic outline with logical prog
 
   try {
     const completion = await openai.chat.completions.create({
-      model: LUNA_MODEL,
+      model: COURSE_MODEL,
       reasoning_effort: 'none',
       messages: [
         { role: "system", content: systemPrompt },
@@ -803,7 +802,7 @@ Return JSON:
 
   try {
     const completion = await openai.chat.completions.create({
-      model: LUNA_MODEL,
+      model: COURSE_MODEL,
       reasoning_effort: 'none',
       messages: [
         { role: "system", content: systemPrompt },
