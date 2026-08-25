@@ -13,6 +13,40 @@ function logDebug(message: string, data?: any) {
  * reasoning_effort "none" keeps max_completion_tokens on visible JSON output.
  */
 const COURSE_MODEL = 'gpt-5.6-terra' as const
+const MAX_COMPLETION_TOKENS = 32767
+/** Use multi-call when estimated output exceeds ~85% of model limit */
+const MULTI_CALL_TOKEN_THRESHOLD = 28000
+
+/** Match course-builder UI estimate (lessons + 20-question quizzes + metadata) */
+function estimateCourseOutputTokens(numberOfTopics: number, lessonsPerTopic: number): number {
+  const totalLessons = numberOfTopics * lessonsPerTopic
+  const totalQuizzes = numberOfTopics
+  return (
+    totalLessons * 500 * 1.3 +
+    totalQuizzes * 20 * 90 +
+    5000 +
+    numberOfTopics * 200
+  )
+}
+
+function courseStructureStats(courseStructure: { topics?: any[]; course?: { tags?: string[] } }) {
+  const topics = Array.isArray(courseStructure.topics) ? courseStructure.topics : []
+  return {
+    totalTopics: topics.length,
+    totalLessons: topics.reduce((sum: number, topic: any) => sum + (topic.lessons?.length || 0), 0),
+    totalQuizzes: topics.filter((topic: any) => topic.quiz).length,
+    totalQuestions: topics.reduce((sum: number, topic: any) => sum + (topic.quiz?.questions?.length || 0), 0),
+    totalTags: courseStructure.course?.tags?.length || 0,
+  }
+}
+
+function isCourseStructureIncomplete(
+  stats: ReturnType<typeof courseStructureStats>,
+  numberOfTopics: number,
+  totalLessons: number
+): boolean {
+  return stats.totalTopics < numberOfTopics || stats.totalLessons < totalLessons
+}
 
 function extractJsonObject(text: string): any {
   const trimmed = (text || '').trim()
@@ -294,13 +328,10 @@ IMPORTANT REQUIREMENTS:
     console.log(`🤖 Using model: gpt-5.6-terra`)
     
     // Calculate estimated output tokens to determine if we need to split into multiple calls
-    // Rough estimate: 500 words/lesson × 1.3 tokens/word + quiz questions + metadata
-    const estimatedOutputTokens = (totalLessons * 500 * 1.3) + (totalQuizzes * 20 * 10) + 5000
-    const MAX_TOKENS = 32767
-    const TOKEN_THRESHOLD = 28000 // Use multi-call if estimated > 28K (85% of limit)
-    
+    const estimatedOutputTokens = estimateCourseOutputTokens(numberOfTopics, lessonsPerTopic)
+
     // Check if course is too large for a single API call
-    if (estimatedOutputTokens > TOKEN_THRESHOLD) {
+    if (estimatedOutputTokens > MULTI_CALL_TOKEN_THRESHOLD) {
       console.log(`📊 Course is large (${Math.round(estimatedOutputTokens)} tokens). Splitting into multiple API calls...`)
       return await generateCourseInBatches({
         courseData,
@@ -314,9 +345,9 @@ IMPORTANT REQUIREMENTS:
         mappedDifficulty
       })
     }
-    
+
     // Single API call for smaller courses
-    const maxTokens = Math.min(Math.max(estimatedOutputTokens * 1.2, 16384), MAX_TOKENS)
+    const maxTokens = Math.min(Math.max(estimatedOutputTokens * 1.2, 16384), MAX_COMPLETION_TOKENS)
     
     console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_completion_tokens: ${maxTokens}`)
     
@@ -346,8 +377,18 @@ IMPORTANT REQUIREMENTS:
     if (finishReason === 'length') {
       console.error('⚠️ WARNING: OpenAI response was TRUNCATED due to max_completion_tokens limit!')
       console.error(`   This means the AI hit the ${maxTokens} token output limit.`)
-      console.error('   The course structure may be incomplete.')
-      console.error('   Consider reducing the number of topics or lessons per topic.')
+      console.error('   Falling back to multi-call generation...')
+      return await generateCourseInBatches({
+        courseData,
+        content,
+        numberOfTopics,
+        lessonsPerTopic,
+        totalLessons,
+        totalQuizzes,
+        openai,
+        contentText,
+        mappedDifficulty
+      })
     }
 
     const reply = completion.choices[0]?.message?.content || ''
@@ -455,23 +496,24 @@ IMPORTANT REQUIREMENTS:
       })
     }
 
-    const statistics = {
-      totalTopics: courseStructure.topics.length,
-      totalLessons: courseStructure.topics.reduce((sum: number, topic: any) => sum + topic.lessons.length, 0),
-      totalQuizzes: courseStructure.topics.filter((topic: any) => topic.quiz).length,
-      totalQuestions: courseStructure.topics.reduce((sum: number, topic: any) => sum + (topic.quiz?.questions?.length || 0), 0),
-      totalTags: courseStructure.course.tags?.length || 0
-    }
+    const statistics = courseStructureStats(courseStructure)
     
     // Validate that AI generated the requested structure
     console.log(`📊 AI Generated: ${statistics.totalTopics} topics (requested ${numberOfTopics}), ${statistics.totalLessons} lessons (requested ${totalLessons})`)
     
-    if (statistics.totalTopics < numberOfTopics) {
-      console.warn(`⚠️ AI only generated ${statistics.totalTopics} topics instead of ${numberOfTopics}. This may be due to output token limits or response truncation.`)
-    }
-    
-    if (statistics.totalLessons < totalLessons) {
-      console.warn(`⚠️ AI only generated ${statistics.totalLessons} lessons instead of ${totalLessons}. This may be due to output token limits or response truncation.`)
+    if (isCourseStructureIncomplete(statistics, numberOfTopics, totalLessons)) {
+      console.warn(`⚠️ Single-call generation incomplete (${statistics.totalTopics}/${numberOfTopics} topics). Retrying with multi-call...`)
+      return await generateCourseInBatches({
+        courseData,
+        content,
+        numberOfTopics,
+        lessonsPerTopic,
+        totalLessons,
+        totalQuizzes,
+        openai,
+        contentText,
+        mappedDifficulty
+      })
     }
 
     return {
@@ -601,15 +643,17 @@ async function generateCourseInBatches(params: {
       topics: allTopics
     }
 
-    const statistics = {
-      totalTopics: completeCourseStructure.topics.length,
-      totalLessons: completeCourseStructure.topics.reduce((sum: number, topic: any) => sum + topic.lessons.length, 0),
-      totalQuizzes: completeCourseStructure.topics.filter((topic: any) => topic.quiz).length,
-      totalQuestions: completeCourseStructure.topics.reduce((sum: number, topic: any) => sum + (topic.quiz?.questions?.length || 0), 0),
-      totalTags: completeCourseStructure.course.tags?.length || 0
-    }
+    const statistics = courseStructureStats(completeCourseStructure)
 
     console.log(`✅ Multi-call generation complete: ${statistics.totalTopics} topics, ${statistics.totalLessons} lessons, ${statistics.totalQuizzes} quizzes`)
+
+    if (isCourseStructureIncomplete(statistics, numberOfTopics, totalLessons)) {
+      return {
+        success: false,
+        message: `Course generation incomplete: got ${statistics.totalTopics}/${numberOfTopics} topics and ${statistics.totalLessons}/${totalLessons} lessons. Try fewer topics or lessons per topic.`,
+        statistics,
+      }
+    }
 
     return {
       success: true,
@@ -801,6 +845,9 @@ Return JSON:
 }`
 
   try {
+    const batchOutputEstimate = estimateCourseOutputTokens(topicNumbers.length, lessonsPerTopic)
+    const maxTokens = Math.min(Math.max(batchOutputEstimate * 1.2, 16384), MAX_COMPLETION_TOKENS)
+
     const completion = await openai.chat.completions.create({
       model: COURSE_MODEL,
       reasoning_effort: 'none',
@@ -808,15 +855,31 @@ Return JSON:
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
       ],
-      max_completion_tokens: 25000, // Enough for 3 topics with lessons and quizzes
+      max_completion_tokens: maxTokens,
       response_format: { type: "json_object" }
     })
 
+    const finishReason = completion.choices[0]?.finish_reason
+    if (finishReason === 'length') {
+      return {
+        success: false,
+        message: `Topic batch ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]} was truncated. Try fewer lessons per topic.`,
+      }
+    }
+
     const result = extractJsonObject(completion.choices[0]?.message?.content || '')
+    const topics = result.topics || []
+
+    if (topics.length < topicNumbers.length) {
+      return {
+        success: false,
+        message: `Topic batch ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]} returned ${topics.length}/${topicNumbers.length} topics.`,
+      }
+    }
     
     return {
       success: true,
-      topics: result.topics || []
+      topics
     }
   } catch (error: any) {
     return {
