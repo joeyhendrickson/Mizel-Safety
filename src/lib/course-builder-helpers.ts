@@ -63,6 +63,23 @@ function isCourseStructureIncomplete(
   return stats.totalTopics < numberOfTopics || stats.totalLessons < totalLessons
 }
 
+async function runInParallel<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  const queue = [...items]
+  const runners = Array.from({ length: Math.min(concurrency, items.length || 1) }, async () => {
+    while (queue.length > 0) {
+      const item = queue.shift()
+      if (item !== undefined) {
+        await worker(item)
+      }
+    }
+  })
+  await Promise.all(runners)
+}
+
 function extractJsonObject(text: string): any {
   const trimmed = (text || '').trim()
   if (!trimmed) {
@@ -978,7 +995,8 @@ export async function createCourseInTutorLMS(
   courseStructure: any, 
   shouldGenerateImages: boolean = false,
   shouldSearchImages: boolean = false,
-  onProgress?: (message: string, topicIndex?: number) => void | Promise<void>
+  onProgress?: (message: string, topicIndex?: number) => void | Promise<void>,
+  skipImages: boolean = false
 ) {
   const report = async (message: string, topicIndex?: number) => {
     logDebug(message)
@@ -1205,8 +1223,10 @@ export async function createCourseInTutorLMS(
         
         logDebug('✅ Created quiz with ID:', quizId)
 
-        // Add questions to the quiz
-        for (const question of topic.quiz.questions) {
+        const authHeader = `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`
+        const questions = topic.quiz.questions || []
+
+        await runInParallel(questions, 5, async (question) => {
           const mappedType = question.type || 'single_choice'
 
           let questionData: any = {
@@ -1221,26 +1241,18 @@ export async function createCourseInTutorLMS(
             question_description: question.explanation || ''
           }
 
-          // Handle different question types based on API examples
           if (mappedType === 'single_choice') {
-            // Single choice: options array + correct_answer as STRING (the actual answer text)
             questionData.options = question.options || []
             questionData.correct_answer = question.options?.[question.correctAnswer] || question.options?.[0]
           } else if (mappedType === 'multiple_choice') {
-            // Multiple choice: options array + correct_answer as ARRAY of STRINGS (actual answer texts)
             questionData.options = question.options || []
             questionData.correct_answer = question.correctAnswers?.map((idx: number) => question.options?.[idx]) || []
           } else if (mappedType === 'true_false') {
-            // True/False: correct_answer is "true" or "false" string
             questionData.correct_answer = question.correctAnswer === 0 ? 'true' : 'false'
           } else if (mappedType === 'open_ended') {
-            // Open ended: no options needed, answer_explanation contains guidance
             questionData.question_type = 'open_ended'
-            // No correct_answer field for open_ended
           } else if (mappedType === 'short_answer') {
-            // Short answer: similar to open_ended but shorter responses
             questionData.question_type = 'short_answer'
-            // No correct_answer field for short_answer
           }
 
           logDebug('📤 Creating question:', questionData)
@@ -1248,10 +1260,11 @@ export async function createCourseInTutorLMS(
           const questionResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/quiz-questions`, {
             method: 'POST',
             headers: {
-              'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
+              'Authorization': authHeader,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify(questionData)
+            body: JSON.stringify(questionData),
+            signal: AbortSignal.timeout(60_000),
           })
 
           if (questionResponse.ok) {
@@ -1261,16 +1274,78 @@ export async function createCourseInTutorLMS(
             const errorText = await questionResponse.text()
             logDebug('❌ Failed to create question:', errorText)
           }
-        }
+        })
       }
     }
 
     await report('✅ Tutor LMS structure complete (topics, lessons, quizzes)')
 
-    // Step 3: Images AFTER structure so timeouts don't lose the course
-    logDebug('🔍 Image options check:', { shouldGenerateImages, shouldSearchImages })
-    try {
-      if (shouldGenerateImages === true) {
+    if (!skipImages) {
+      await runCourseImagePhase({
+        courseStructure,
+        courseId,
+        createdLessons,
+        shouldGenerateImages,
+        shouldSearchImages,
+        config,
+        report,
+      })
+    }
+
+    return {
+      success: true,
+      courseId: courseId,
+      permalink: `${config.baseUrl}course/${courseStructure.course.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}/`,
+      statistics: {
+        totalTopics: courseStructure.topics.length,
+        totalLessons: courseStructure.topics.reduce((sum: number, topic: any) => sum + topic.lessons.length, 0),
+        totalQuizzes: courseStructure.topics.filter((topic: any) => topic.quiz).length
+      },
+      createdLessons,
+      config,
+    }
+
+  } catch (error: any) {
+    logDebug('❌ Tutor LMS Error:', error.message)
+    return {
+      success: false,
+      message: 'Failed to create course in Tutor LMS',
+      error: error.message
+    }
+  }
+}
+
+export async function runCourseImagePhase(params: {
+  courseStructure: any
+  courseId: string | number
+  createdLessons: Array<{ lessonId: string | number; lesson: any }>
+  shouldGenerateImages: boolean
+  shouldSearchImages: boolean
+  config: { baseUrl: string; consumerKey: string; consumerSecret: string }
+  report?: (message: string) => void | Promise<void>
+}) {
+  const {
+    courseStructure,
+    courseId,
+    createdLessons,
+    shouldGenerateImages,
+    shouldSearchImages,
+    config,
+  } = params
+  const report = async (message: string) => {
+    logDebug(message)
+    if (params.report) {
+      try {
+        await params.report(message)
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  logDebug('🔍 Image options check:', { shouldGenerateImages, shouldSearchImages })
+  try {
+    if (shouldGenerateImages === true) {
         await report('🎨 Generating course featured image...')
         const courseImage = await generateFeaturedImage({
           title: courseStructure.course.title,
@@ -1375,30 +1450,9 @@ export async function createCourseInTutorLMS(
       } else {
         await report('⏭️ Skipping AI images (disabled)')
       }
-    } catch (imageError: any) {
-      // Structure already exists — do not fail the whole course for image issues/timeouts
-      logDebug('⚠️ Image phase interrupted:', imageError?.message || imageError)
-      await report(`⚠️ Image phase interrupted: ${imageError?.message || 'unknown error'}. Course structure was still created.`)
-    }
-
-    return {
-      success: true,
-      courseId: courseId,
-      permalink: `${config.baseUrl}course/${courseStructure.course.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}/`,
-      statistics: {
-        totalTopics: courseStructure.topics.length,
-        totalLessons: courseStructure.topics.reduce((sum: number, topic: any) => sum + topic.lessons.length, 0),
-        totalQuizzes: courseStructure.topics.filter((topic: any) => topic.quiz).length
-      }
-    }
-
-  } catch (error: any) {
-    logDebug('❌ Tutor LMS Error:', error.message)
-    return {
-      success: false,
-      message: 'Failed to create course in Tutor LMS',
-      error: error.message
-    }
+  } catch (imageError: any) {
+    logDebug('⚠️ Image phase interrupted:', imageError?.message || imageError)
+    await report(`⚠️ Image phase interrupted: ${imageError?.message || 'unknown error'}. Course structure was still created.`)
   }
 }
 

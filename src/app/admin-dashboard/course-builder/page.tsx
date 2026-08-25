@@ -262,6 +262,65 @@ const CourseBuilder = () => {
   }
 
 
+  const consumeCourseSSE = async (
+    response: Response,
+    options?: {
+      progressScale?: { offset: number; factor: number }
+      onComplete?: (data: any) => boolean | void
+    }
+  ): Promise<{ completed: boolean; lastEvent?: any }> => {
+    if (!response.ok) {
+      const errorText = await response.text()
+      throw new Error(`Server error (${response.status}): ${errorText || 'Request failed'}`)
+    }
+
+    const reader = response.body?.getReader()
+    const decoder = new TextDecoder()
+    if (!reader) {
+      throw new Error('No response body')
+    }
+
+    const scale = options?.progressScale ?? { offset: 0, factor: 1 }
+    let lastEvent: any
+    let completed = false
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+
+      const chunk = decoder.decode(value)
+      const lines = chunk.split('\n')
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue
+        try {
+          const data = JSON.parse(line.slice(6))
+          lastEvent = data
+
+          if (data.type === 'status' || data.type === 'progress') {
+            setCurrentStep(data.step)
+            setProgress(Math.min(100, Math.round(scale.offset + (data.progress ?? 0) * scale.factor)))
+            setLogs((prev) => [...prev, data.message])
+          } else if (data.type === 'error') {
+            setLogs((prev) => [...prev, `❌ ${data.message}`])
+            return { completed: false, lastEvent: data }
+          } else if (data.type === 'complete') {
+            setLogs((prev) => [...prev, data.message])
+            const stop = options?.onComplete?.(data)
+            if (stop !== false) {
+              completed = true
+            }
+            return { completed, lastEvent: data }
+          }
+        } catch (parseError) {
+          console.error('Error parsing SSE data:', parseError)
+        }
+      }
+    }
+
+    return { completed, lastEvent }
+  }
+
   const handleCreateCourse = async () => {
     if (!courseData.title.trim() || !courseData.description.trim()) {
       alert('Please fill in course title and description')
@@ -276,110 +335,98 @@ const CourseBuilder = () => {
     setCreatedCourse(null)
 
     try {
-      // Client timeout for long Tutor LMS + image generation runs
-      const COURSE_CREATE_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes
+      const COURSE_CREATE_TIMEOUT_MS = 30 * 60 * 1000
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), COURSE_CREATE_TIMEOUT_MS)
+      const fetchOptions = {
+        method: 'POST' as const,
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+      }
 
-      const response = await fetch('/api/course-builder/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+      // Phase 1: AI content generation (own 800s Vercel budget)
+      const structureResponse = await fetch('/api/course-builder/create-structure', {
+        ...fetchOptions,
         body: JSON.stringify(courseData),
-        signal: controller.signal
+      })
+
+      const structureResult = await consumeCourseSSE(structureResponse, {
+        progressScale: { offset: 0, factor: 0.5 },
+        onComplete: () => false,
+      })
+
+      if (!structureResult.lastEvent?.courseStructure) {
+        setLogs((prev) => [
+          ...prev,
+          '❌ Phase 1 ended before course content was generated. Large courses use multiple AI calls — check Vercel logs, then retry.',
+        ])
+        setCreating(false)
+        return
+      }
+
+      setCurrentStep('structure_ready')
+      setProgress(50)
+
+      // Phase 2: Tutor LMS publish (fresh 800s budget; images run in background if enabled)
+      const publishResponse = await fetch('/api/course-builder/publish-course', {
+        ...fetchOptions,
+        body: JSON.stringify({
+          courseData,
+          courseStructure: structureResult.lastEvent.courseStructure,
+          statistics: structureResult.lastEvent.statistics,
+        }),
       }).finally(() => {
         clearTimeout(timeoutId)
       })
 
-      if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error(`Server error (${response.status}): ${errorText || 'Failed to create course'}`)
+      const publishResult = await consumeCourseSSE(publishResponse, {
+        progressScale: { offset: 50, factor: 0.5 },
+        onComplete: (data) => {
+          setProgress(100)
+          setCurrentStep('completed')
+          setCreatedCourse(data.course)
+          setTimeout(() => {
+            setShowProgressModal(false)
+            setCreating(false)
+          }, 3000)
+        },
+      })
+
+      if (!publishResult.completed) {
+        setLogs((prev) => [
+          ...prev,
+          '❌ Phase 2 ended before Tutor LMS publish finished. The AI content from phase 1 is still in memory — retry publish, or check Tutor LMS / Created Courses in case partial structure was saved.',
+        ])
+        setCreating(false)
       }
-
-      const reader = response.body?.getReader()
-      const decoder = new TextDecoder()
-
-      if (!reader) {
-        throw new Error('No response body')
-      }
-
-      while (true) {
-        const { done, value } = await reader.read()
-        
-        if (done) break
-        
-        const chunk = decoder.decode(value)
-        const lines = chunk.split('\n')
-        
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6))
-              
-              if (data.type === 'status' || data.type === 'progress') {
-                setCurrentStep(data.step)
-                setProgress(data.progress)
-                setLogs(prev => [...prev, data.message])
-              } else if (data.type === 'error') {
-                setLogs(prev => [...prev, `❌ ${data.message}`])
-                setCreating(false)
-                return
-              } else if (data.type === 'complete') {
-                setProgress(100)
-                setCurrentStep('completed')
-                setLogs(prev => [...prev, data.message])
-                setCreatedCourse(data.course)
-                
-                // Close modal after 3 seconds
-                setTimeout(() => {
-                  setShowProgressModal(false)
-                  setCreating(false)
-                }, 3000)
-                return
-              }
-            } catch (parseError) {
-              console.error('Error parsing SSE data:', parseError)
-            }
-          }
-        }
-      }
-
-      // Stream ended without a complete/error event (common when Vercel kills the function)
-      setLogs(prev => [
-        ...prev,
-        '❌ Connection closed before course creation finished. The server may have hit its execution time limit (~13 minutes on Vercel Pro) — if AI images were enabled, structure may still exist in WordPress (check Created Courses / Tutor LMS). Tip: disable featured-image generation for faster completes, then add images later.'
-      ])
-      setCreating(false)
     } catch (error: any) {
       console.error('Error creating course:', error)
-      
-      // Provide more specific error messages
+
       let errorMessage = 'Unknown error occurred'
-      
+
       if (error.name === 'AbortError' || error.message?.includes('timeout')) {
-        errorMessage = 'Request timed out after 30 minutes. This can happen with large courses or image generation. Please try again, or disable featured images to speed things up.'
+        errorMessage =
+          'Request timed out after 30 minutes. Try again with featured images disabled, or check Created Courses / Tutor LMS for a partially created course.'
       } else if (error.message?.includes('Failed to fetch') || error.message?.includes('network')) {
-        errorMessage = 'Network error: Unable to connect to the server. Please check:\n1. Your internet connection\n2. The development server is running (npm run dev)\n3. Try refreshing the page'
+        errorMessage =
+          'Network error: Unable to connect to the server. Please check your connection and try again.'
       } else if (error.message) {
         errorMessage = error.message
       } else if (typeof error === 'string') {
         errorMessage = error
       }
-      
-      setLogs(prev => [...prev, `❌ Error: ${errorMessage}`])
+
+      setLogs((prev) => [...prev, `❌ Error: ${errorMessage}`])
       setCreating(false)
-      
-      // Show alert for network errors with recovery option
+
       if (errorMessage.includes('Network error') || errorMessage.includes('Failed to fetch')) {
         const shouldCheckStatus = confirm(
           `Network Error\n\n${errorMessage}\n\n` +
-          `The backend may have continued processing your course.\n\n` +
-          `Would you like to check if the course was created in WordPress?`
+            `The backend may have continued processing your course.\n\n` +
+            `Would you like to check if the course was created in WordPress?`
         )
-        
+
         if (shouldCheckStatus) {
-          // Redirect to admin dashboard to check created courses
           router.push('/admin-dashboard')
         }
       }
