@@ -4,6 +4,10 @@ import path from 'path'
 import { createClient } from '@supabase/supabase-js'
 import { queryPineconeContent, generateEnhancedCourse, createCourseInTutorLMS } from '@/lib/course-builder-helpers'
 
+// Allow long Tutor LMS + image generation runs (Fluid Compute / Pro)
+export const maxDuration = 800
+export const runtime = 'nodejs'
+
 /** Log for debugging. Uses console only (safe on Vercel/serverless read-only filesystem). */
 function logDebug(message: string, data?: any) {
   console.log(`[course-builder] ${message}`, data ?? '')
@@ -124,10 +128,17 @@ async function executeCourseCreation(courseData: any, controller: ReadableStream
       hasLearningObjectives: generateResult.courseStructure?.course?.learningObjectives?.length > 0
     })
     
+    const topicsTotal = generateResult.courseStructure?.topics?.length || 1
     const tutorResult = await createCourseInTutorLMS(
       generateResult.courseStructure, 
       courseData.generateFeaturedImage,
-      courseData.searchImages
+      courseData.searchImages,
+      async (message: string, topicIndex?: number) => {
+        const pct = topicIndex == null
+          ? 62
+          : Math.min(78, 62 + Math.round(((topicIndex + 1) / topicsTotal) * 16))
+        await safeSendProgress('creating_course', pct, message)
+      }
     )
     logDebug('Tutor LMS result:', tutorResult)
     

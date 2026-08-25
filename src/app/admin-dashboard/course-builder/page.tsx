@@ -323,6 +323,8 @@ const CourseBuilder = () => {
                 setLogs(prev => [...prev, data.message])
               } else if (data.type === 'error') {
                 setLogs(prev => [...prev, `❌ ${data.message}`])
+                setCreating(false)
+                return
               } else if (data.type === 'complete') {
                 setProgress(100)
                 setCurrentStep('completed')
@@ -342,6 +344,13 @@ const CourseBuilder = () => {
           }
         }
       }
+
+      // Stream ended without a complete/error event (common when Vercel kills the function)
+      setLogs(prev => [
+        ...prev,
+        '❌ Connection closed before course creation finished. The server may have timed out while writing to Tutor LMS. Check Created Courses / WordPress — the course may still have been partially created.'
+      ])
+      setCreating(false)
     } catch (error: any) {
       console.error('Error creating course:', error)
       

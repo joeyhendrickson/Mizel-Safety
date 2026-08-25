@@ -831,9 +831,22 @@ Return JSON:
 export async function createCourseInTutorLMS(
   courseStructure: any, 
   shouldGenerateImages: boolean = false,
-  shouldSearchImages: boolean = false
+  shouldSearchImages: boolean = false,
+  onProgress?: (message: string, topicIndex?: number) => void | Promise<void>
 ) {
+  const report = async (message: string, topicIndex?: number) => {
+    logDebug(message)
+    if (onProgress) {
+      try {
+        await onProgress(message, topicIndex)
+      } catch {
+        // Progress updates must not fail course creation
+      }
+    }
+  }
+
   try {
+    await report('📚 Connecting to Tutor LMS...')
     logDebug('Creating course in Tutor LMS', { 
       title: courseStructure.course.title,
       shouldGenerateImages: shouldGenerateImages,
@@ -871,6 +884,7 @@ export async function createCourseInTutorLMS(
     }
     
     logDebug('📤 Creating course with complete Additional section:', courseData)
+    await report('📚 Creating course shell in Tutor LMS...')
 
     const courseResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/courses`, {
       method: 'POST',
@@ -878,7 +892,8 @@ export async function createCourseInTutorLMS(
         'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(courseData)
+      body: JSON.stringify(courseData),
+      signal: AbortSignal.timeout(60_000),
     })
 
     if (!courseResponse.ok) {
@@ -889,10 +904,12 @@ export async function createCourseInTutorLMS(
     const courseResult = await courseResponse.json()
     const courseId = courseResult.data || courseResult.id
     logDebug('✅ Created course with ID:', courseId)
+    await report(`✅ Course shell created (ID: ${courseId})`)
 
     // Step 1.5: Generate or search for course featured image
     logDebug('🔍 Image options check:', { shouldGenerateImages, shouldSearchImages })
     if (shouldGenerateImages === true) {
+      await report('🎨 Generating course featured image...')
       logDebug('🎨 Generating course featured image...')
       
       const courseImage = await generateFeaturedImage({
@@ -903,9 +920,11 @@ export async function createCourseInTutorLMS(
       
       if (!courseImage.success) {
         logDebug('⚠️ Course image generation failed:', courseImage.error)
+        await report(`⚠️ Course image generation failed: ${courseImage.error || 'unknown error'}`)
       } else if (courseImage.imageUrl) {
         // Upload to WordPress
         logDebug('📤 Uploading course image to WordPress...')
+        await report('📤 Uploading course featured image to WordPress...')
         const uploadResult = await uploadImageToWordPress({
           imageUrl: courseImage.imageUrl,
           title: `${courseStructure.course.title} - Featured Image`,
@@ -925,11 +944,13 @@ export async function createCourseInTutorLMS(
             },
             body: JSON.stringify({
               thumbnail_id: uploadResult.mediaId
-            })
+            }),
+            signal: AbortSignal.timeout(60_000),
           })
           
           if (featuredResponse.ok) {
             logDebug('✅ Set course featured image with media ID:', uploadResult.mediaId)
+            await report('✅ Course featured image set')
           } else {
             const errorText = await featuredResponse.text()
             logDebug('⚠️ Failed to set course featured image:', { status: featuredResponse.status, error: errorText })
@@ -938,6 +959,7 @@ export async function createCourseInTutorLMS(
       }
     } else if (shouldSearchImages === true) {
       // Search for existing image in WordPress media library
+      await report('🔍 Searching WordPress media library for course image...')
       logDebug('🔍 Searching WordPress media library for course image...')
       
       const searchResult = await searchWordPressMedia({
@@ -957,7 +979,8 @@ export async function createCourseInTutorLMS(
           },
           body: JSON.stringify({
             thumbnail_id: searchResult.mediaId
-          })
+          }),
+          signal: AbortSignal.timeout(60_000),
         })
         
         if (featuredResponse.ok) {
@@ -972,7 +995,13 @@ export async function createCourseInTutorLMS(
     }
 
     // Step 2: Create topics, lessons, and quizzes
-    for (const topic of courseStructure.topics) {
+    for (let topicIndex = 0; topicIndex < courseStructure.topics.length; topicIndex++) {
+      const topic = courseStructure.topics[topicIndex]
+      await report(
+        `📚 Creating topic ${topicIndex + 1}/${courseStructure.topics.length}: ${topic.title}`,
+        topicIndex
+      )
+
       // Create topic with correct API parameters
       const topicPayload = {
         topic_title: topic.title,
@@ -989,7 +1018,8 @@ export async function createCourseInTutorLMS(
           'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(topicPayload)
+        body: JSON.stringify(topicPayload),
+        signal: AbortSignal.timeout(60_000),
       })
 
       if (!topicResponse.ok) {
@@ -1031,7 +1061,8 @@ export async function createCourseInTutorLMS(
             'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(lessonPayload)
+          body: JSON.stringify(lessonPayload),
+          signal: AbortSignal.timeout(60_000),
         })
 
         if (!lessonResponse.ok) {
@@ -1059,6 +1090,7 @@ export async function createCourseInTutorLMS(
         // Generate, search, or skip lesson featured image
         if (shouldGenerateImages === true) {
           logDebug(`🎨 Generating lesson image for: ${lesson.title}`)
+          await report(`🎨 Generating image for lesson: ${lesson.title}`, topicIndex)
           
           const lessonImage = await generateFeaturedImage({
             title: lesson.title,
@@ -1169,7 +1201,8 @@ export async function createCourseInTutorLMS(
             'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(quizPayload)
+          body: JSON.stringify(quizPayload),
+          signal: AbortSignal.timeout(60_000),
         })
 
         if (!quizResponse.ok) {
