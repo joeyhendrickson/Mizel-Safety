@@ -115,6 +115,7 @@ Your knowledge includes:
     // Use GPT-5.6 Luna for chat completions
     const completion = await openai.chat.completions.create({
       model: "gpt-5.6-luna",
+      reasoning_effort: "none",
       messages: [
         {
           role: "system",

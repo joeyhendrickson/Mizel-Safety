@@ -8,6 +8,38 @@ function logDebug(message: string, data?: any) {
   console.log(`[course-builder-helpers] ${message}`, data ?? '')
 }
 
+/**
+ * GPT-5.6 Luna defaults for Chat Completions.
+ * reasoning_effort "none" is required so max_completion_tokens are spent on
+ * visible JSON output instead of hidden reasoning (which returns empty content).
+ */
+const LUNA_MODEL = 'gpt-5.6-luna' as const
+
+function extractJsonObject(text: string): any {
+  const trimmed = (text || '').trim()
+  if (!trimmed) {
+    throw new Error('Empty model response (no JSON content)')
+  }
+
+  try {
+    return JSON.parse(trimmed)
+  } catch {
+    // Strip markdown fences if present
+    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
+    if (fenced?.[1]) {
+      return JSON.parse(fenced[1].trim())
+    }
+
+    const start = trimmed.indexOf('{')
+    const end = trimmed.lastIndexOf('}')
+    if (start >= 0 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1))
+    }
+
+    throw new Error('Model response was not valid JSON')
+  }
+}
+
 interface CourseContent {
   text: string
   fileName: string
@@ -290,7 +322,8 @@ IMPORTANT REQUIREMENTS:
     console.log(`📊 Estimated output tokens: ${Math.round(estimatedOutputTokens)} | Using max_completion_tokens: ${maxTokens}`)
     
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.6-luna",
+      model: LUNA_MODEL,
+      reasoning_effort: 'none',
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
@@ -302,10 +335,17 @@ IMPORTANT REQUIREMENTS:
     
     // Check if response was truncated
     const finishReason = completion.choices[0]?.finish_reason
+    const usage = completion.usage as any
     console.log('🏁 Finish reason:', finishReason)
+    console.log('📊 Usage:', {
+      prompt: usage?.prompt_tokens,
+      completion: usage?.completion_tokens,
+      reasoning: usage?.completion_tokens_details?.reasoning_tokens,
+      total: usage?.total_tokens,
+    })
     
     if (finishReason === 'length') {
-      console.error('⚠️ WARNING: OpenAI response was TRUNCATED due to max_tokens limit!')
+      console.error('⚠️ WARNING: OpenAI response was TRUNCATED due to max_completion_tokens limit!')
       console.error(`   This means the AI hit the ${maxTokens} token output limit.`)
       console.error('   The course structure may be incomplete.')
       console.error('   Consider reducing the number of topics or lessons per topic.')
@@ -317,17 +357,17 @@ IMPORTANT REQUIREMENTS:
 
     let courseStructure
     try {
-      // With json_object mode, the response is always valid JSON
-      courseStructure = JSON.parse(reply)
+      courseStructure = extractJsonObject(reply)
       console.log('✅ Successfully parsed JSON structure')
-    } catch (parseError) {
+    } catch (parseError: any) {
       console.error('❌ Failed to parse course structure JSON:', parseError)
       console.error('📝 Response length:', reply.length)
       console.error('🔚 Last 200 chars:', reply.slice(-200))
+      const detail = parseError?.message || String(parseError)
       return {
         success: false,
-        message: 'Failed to parse generated course structure',
-        error: parseError
+        message: `Failed to parse generated course structure: ${detail} (finish_reason=${finishReason || 'unknown'})`,
+        error: detail
       }
     }
 
@@ -648,7 +688,8 @@ Generate course metadata and a ${numberOfTopics}-topic outline with logical prog
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.6-luna",
+      model: LUNA_MODEL,
+      reasoning_effort: 'none',
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
@@ -657,7 +698,7 @@ Generate course metadata and a ${numberOfTopics}-topic outline with logical prog
       response_format: { type: "json_object" }
     })
 
-    const result = JSON.parse(completion.choices[0]?.message?.content || '{}')
+    const result = extractJsonObject(completion.choices[0]?.message?.content || '')
     
     return {
       success: true,
@@ -762,7 +803,8 @@ Return JSON:
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.6-luna",
+      model: LUNA_MODEL,
+      reasoning_effort: 'none',
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }
@@ -771,7 +813,7 @@ Return JSON:
       response_format: { type: "json_object" }
     })
 
-    const result = JSON.parse(completion.choices[0]?.message?.content || '{}')
+    const result = extractJsonObject(completion.choices[0]?.message?.content || '')
     
     return {
       success: true,

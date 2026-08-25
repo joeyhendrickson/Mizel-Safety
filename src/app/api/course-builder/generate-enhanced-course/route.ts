@@ -213,6 +213,7 @@ IMPORTANT REQUIREMENTS:
     
     const completion = await openai.chat.completions.create({
       model: "gpt-5.6-luna",
+      reasoning_effort: "none",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage }

@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
         // Generate blog post content using GPT-5.6 Luna
         const contentResponse = await openai.chat.completions.create({
           model: 'gpt-5.6-luna',
+          reasoning_effort: 'none',
           messages: [
             {
               role: 'system',
