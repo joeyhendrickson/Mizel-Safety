@@ -4,8 +4,8 @@ import path from 'path'
 import { createClient } from '@supabase/supabase-js'
 import { queryPineconeContent, generateEnhancedCourse, createCourseInTutorLMS } from '@/lib/course-builder-helpers'
 
-// Allow long Tutor LMS + image generation runs (Hobby max is 300s)
-export const maxDuration = 300
+// Allow long Tutor LMS + image generation runs (Pro max is 800s with Fluid Compute)
+export const maxDuration = 800
 export const runtime = 'nodejs'
 
 /** Log for debugging. Uses console only (safe on Vercel/serverless read-only filesystem). */

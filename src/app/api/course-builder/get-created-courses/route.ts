@@ -19,11 +19,13 @@ interface CreatedCourse {
 
 export async function GET(request: NextRequest) {
   try {
+    const HIDDEN_STATUS = 'dashboard_hidden'
+
     if (process.env.VERCEL === '1') {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''
       const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || ''
       if (!supabaseUrl || !supabaseKey) {
-        return NextResponse.json({ success: true, courses: [], total: 0 })
+        return NextResponse.json({ success: true, courses: [], total: 0, hiddenIds: [] })
       }
       const supabase = createClient(supabaseUrl, supabaseKey)
       const { data: rows, error } = await supabase
@@ -32,36 +34,55 @@ export async function GET(request: NextRequest) {
         .order('created_at', { ascending: false })
       if (error) {
         console.error('Error fetching created_courses:', error)
-        return NextResponse.json({ success: true, courses: [], total: 0 })
+        return NextResponse.json({ success: true, courses: [], total: 0, hiddenIds: [] })
       }
-      const createdCourses: CreatedCourse[] = (rows || []).map((r: any) => ({
-        id: r.id,
-        title: r.title || 'Untitled Course',
-        description: r.description || '',
-        createdAt: r.created_at || new Date().toISOString(),
-        status: r.status || 'draft',
-        permalink: r.permalink,
-        statistics: r.statistics
-      }))
-      return NextResponse.json({ success: true, courses: createdCourses, total: createdCourses.length })
+      const allRows = rows || []
+      const hiddenIds = allRows
+        .filter((r: any) => r.status === HIDDEN_STATUS)
+        .map((r: any) => Number(r.id))
+        .filter((id: number) => !Number.isNaN(id))
+      const createdCourses: CreatedCourse[] = allRows
+        .filter((r: any) => r.status !== HIDDEN_STATUS)
+        .map((r: any) => ({
+          id: r.id,
+          title: r.title || 'Untitled Course',
+          description: r.description || '',
+          createdAt: r.created_at || new Date().toISOString(),
+          status: r.status || 'draft',
+          permalink: r.permalink,
+          statistics: r.statistics
+        }))
+      return NextResponse.json({
+        success: true,
+        courses: createdCourses,
+        total: createdCourses.length,
+        hiddenIds,
+      })
     }
 
     const coursesFile = path.join(process.cwd(), 'created-courses.json')
-    let createdCourses: CreatedCourse[] = []
+    let allCourses: CreatedCourse[] = []
     if (fs.existsSync(coursesFile)) {
       try {
         const fileContent = fs.readFileSync(coursesFile, 'utf8')
-        createdCourses = JSON.parse(fileContent)
+        allCourses = JSON.parse(fileContent)
       } catch (error) {
         console.error('Error reading created courses file:', error)
-        createdCourses = []
+        allCourses = []
       }
     }
-    createdCourses.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    const hiddenIds = allCourses
+      .filter((c) => c.status === HIDDEN_STATUS)
+      .map((c) => Number(c.id))
+      .filter((id) => !Number.isNaN(id))
+    const createdCourses = allCourses
+      .filter((c) => c.status !== HIDDEN_STATUS)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     return NextResponse.json({
       success: true,
       courses: createdCourses,
-      total: createdCourses.length
+      total: createdCourses.length,
+      hiddenIds,
     })
   } catch (error: any) {
     console.error('Error fetching created courses:', error)

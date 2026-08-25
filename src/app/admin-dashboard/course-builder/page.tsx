@@ -348,7 +348,7 @@ const CourseBuilder = () => {
       // Stream ended without a complete/error event (common when Vercel kills the function)
       setLogs(prev => [
         ...prev,
-        '❌ Connection closed before course creation finished. On Vercel Hobby the server limit is 5 minutes — if AI images were enabled, structure may still exist in WordPress (check Created Courses / Tutor LMS). Tip: disable featured-image generation for faster completes, then add images later.'
+        '❌ Connection closed before course creation finished. The server may have hit its execution time limit (~13 minutes on Vercel Pro) — if AI images were enabled, structure may still exist in WordPress (check Created Courses / Tutor LMS). Tip: disable featured-image generation for faster completes, then add images later.'
       ])
       setCreating(false)
     } catch (error: any) {
@@ -747,7 +747,7 @@ const CourseBuilder = () => {
                         <div className="ml-3">
                           <h5 className="text-sm font-medium text-yellow-800">Large Course Warning</h5>
                           <p className="text-xs text-yellow-700 mt-1">
-                            Large courses with {courseData.numberOfTopics * courseData.lessonsPerTopic} lessons may take 3-5 minutes to generate and use significant AI tokens. 
+                            Large courses with {courseData.numberOfTopics * courseData.lessonsPerTopic} lessons may take 5–13 minutes to generate and use significant AI tokens. 
                             For best results without images, try 5-8 topics with 5-7 lessons each. Very large courses (10×10) may hit token limits.
                           </p>
                         </div>

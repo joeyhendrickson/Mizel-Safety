@@ -189,8 +189,13 @@ const AdminDashboard = () => {
         fetch('/api/course-builder/get-created-courses'),
         fetch('/api/tutor-lms/get-courses')
       ])
-      const createdData = await createdRes.json().catch(() => ({ success: false, courses: [] }))
+      const createdData = await createdRes.json().catch(() => ({ success: false, courses: [], hiddenIds: [] }))
       const tutorData = await tutorRes.json().catch(() => ({ success: false, courses: [] }))
+      const hiddenIds = new Set<number>(
+        (Array.isArray(createdData.hiddenIds) ? createdData.hiddenIds : [])
+          .map((id: any) => Number(id))
+          .filter((id: number) => !Number.isNaN(id))
+      )
 
       const byId = new Map<number, { id: number; title: string; link: string; date: string; status: string; excerpt?: string; permalink?: string; statistics?: any }>()
 
@@ -198,6 +203,7 @@ const AdminDashboard = () => {
         for (const c of createdData.courses) {
           if (c.id == null) continue
           const id = Number(c.id)
+          if (hiddenIds.has(id)) continue
           byId.set(id, {
             id,
             title: c.title || 'Untitled Course',
@@ -215,7 +221,7 @@ const AdminDashboard = () => {
         for (const c of tutorData.courses) {
           if (c.id == null) continue
           const id = Number(c.id)
-          if (byId.has(id)) continue
+          if (hiddenIds.has(id) || byId.has(id)) continue
           byId.set(id, {
             id,
             title: c.title || 'Untitled Course',
@@ -238,6 +244,33 @@ const AdminDashboard = () => {
       setCreatedCourses([])
     } finally {
       setCoursesLoading(false)
+    }
+  }
+
+  const handleHideCourseFromDashboard = async (courseId: number, courseTitle: string) => {
+    if (courseId == null || Number.isNaN(Number(courseId))) return
+    const confirmed = window.confirm(
+      `Remove "${courseTitle}" from the admin dashboard list?\n\nThis will NOT delete the course from Tutor LMS.`
+    )
+    if (!confirmed) return
+
+    // Optimistic UI update
+    setCreatedCourses((prev) => prev.filter((c) => Number(c.id) !== Number(courseId)))
+
+    try {
+      const response = await fetch('/api/course-builder/hide-created-course', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: Number(courseId), title: courseTitle }),
+      })
+      const data = await response.json().catch(() => ({ success: false }))
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Failed to remove course from dashboard')
+      }
+    } catch (error: any) {
+      console.error('Error hiding course from dashboard:', error)
+      alert(error.message || 'Failed to remove course from dashboard')
+      fetchCreatedCourses()
     }
   }
 
@@ -689,8 +722,19 @@ const AdminDashboard = () => {
           ) : createdCourses.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {createdCourses.map((course) => (
-                <div key={course.id} className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all duration-200 hover:-translate-y-1">
-                  <div className="flex items-start justify-between mb-3">
+                <div key={course.id} className="relative bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all duration-200 hover:-translate-y-1">
+                  <button
+                    type="button"
+                    onClick={() => handleHideCourseFromDashboard(Number(course.id), course.title || 'Untitled Course')}
+                    className="absolute top-3 right-3 z-10 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                    title="Remove from dashboard (keeps LMS course)"
+                    aria-label={`Remove ${course.title || 'course'} from dashboard`}
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                  <div className="flex items-start justify-between mb-3 pr-8">
                     <div className="flex-1">
                       <h3 className="text-lg font-bold text-gray-900 mb-2 line-clamp-2">{course.title || 'Untitled Course'}</h3>
                       <p className="text-sm text-gray-500 mb-1">ID: {course.id ?? '—'}</p>
