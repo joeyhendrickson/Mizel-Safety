@@ -276,9 +276,10 @@ const CourseBuilder = () => {
     setCreatedCourse(null)
 
     try {
-      // Create abort controller for timeout (fallback for browsers without AbortSignal.timeout)
+      // Client timeout for long Tutor LMS + image generation runs
+      const COURSE_CREATE_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes
       const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), 300000) // 5 minute timeout
+      const timeoutId = setTimeout(() => controller.abort(), COURSE_CREATE_TIMEOUT_MS)
 
       const response = await fetch('/api/course-builder/create', {
         method: 'POST',
@@ -348,7 +349,7 @@ const CourseBuilder = () => {
       let errorMessage = 'Unknown error occurred'
       
       if (error.name === 'AbortError' || error.message?.includes('timeout')) {
-        errorMessage = 'Request timed out. This may be due to a slow internet connection or large course size. Please try again.'
+        errorMessage = 'Request timed out after 30 minutes. This can happen with large courses or image generation. Please try again, or disable featured images to speed things up.'
       } else if (error.message?.includes('Failed to fetch') || error.message?.includes('network')) {
         errorMessage = 'Network error: Unable to connect to the server. Please check:\n1. Your internet connection\n2. The development server is running (npm run dev)\n3. Try refreshing the page'
       } else if (error.message) {
