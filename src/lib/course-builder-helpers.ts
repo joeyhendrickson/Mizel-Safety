@@ -906,93 +906,9 @@ export async function createCourseInTutorLMS(
     logDebug('✅ Created course with ID:', courseId)
     await report(`✅ Course shell created (ID: ${courseId})`)
 
-    // Step 1.5: Generate or search for course featured image
-    logDebug('🔍 Image options check:', { shouldGenerateImages, shouldSearchImages })
-    if (shouldGenerateImages === true) {
-      await report('🎨 Generating course featured image...')
-      logDebug('🎨 Generating course featured image...')
-      
-      const courseImage = await generateFeaturedImage({
-        title: courseStructure.course.title,
-        description: courseStructure.course.description,
-        type: 'course'
-      })
-      
-      if (!courseImage.success) {
-        logDebug('⚠️ Course image generation failed:', courseImage.error)
-        await report(`⚠️ Course image generation failed: ${courseImage.error || 'unknown error'}`)
-      } else if (courseImage.imageUrl) {
-        // Upload to WordPress
-        logDebug('📤 Uploading course image to WordPress...')
-        await report('📤 Uploading course featured image to WordPress...')
-        const uploadResult = await uploadImageToWordPress({
-          imageUrl: courseImage.imageUrl,
-          title: `${courseStructure.course.title} - Featured Image`,
-          config: config
-        })
-        
-        if (!uploadResult.success) {
-          logDebug('⚠️ Course image upload failed:', uploadResult.error)
-        } else if (uploadResult.mediaId) {
-          // Set as course featured image using Tutor LMS API
-          logDebug('🔗 Setting course featured image...')
-          const featuredResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/courses/${courseId}`, {
-            method: 'POST',
-            headers: {
-              'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              thumbnail_id: uploadResult.mediaId
-            }),
-            signal: AbortSignal.timeout(60_000),
-          })
-          
-          if (featuredResponse.ok) {
-            logDebug('✅ Set course featured image with media ID:', uploadResult.mediaId)
-            await report('✅ Course featured image set')
-          } else {
-            const errorText = await featuredResponse.text()
-            logDebug('⚠️ Failed to set course featured image:', { status: featuredResponse.status, error: errorText })
-          }
-        }
-      }
-    } else if (shouldSearchImages === true) {
-      // Search for existing image in WordPress media library
-      await report('🔍 Searching WordPress media library for course image...')
-      logDebug('🔍 Searching WordPress media library for course image...')
-      
-      const searchResult = await searchWordPressMedia({
-        searchText: `${courseStructure.course.title} ${courseStructure.course.description}`,
-        config: config
-      })
-      
-      if (searchResult.success && searchResult.mediaId) {
-        logDebug('✅ Found matching image in media library:', searchResult.mediaId)
-        
-        // Set as course featured image
-        const featuredResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/courses/${courseId}`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            thumbnail_id: searchResult.mediaId
-          }),
-          signal: AbortSignal.timeout(60_000),
-        })
-        
-        if (featuredResponse.ok) {
-          logDebug('✅ Set course featured image from media library with media ID:', searchResult.mediaId)
-        } else {
-          const errorText = await featuredResponse.text()
-          logDebug('⚠️ Failed to set course featured image from media library:', { status: featuredResponse.status, error: errorText })
-        }
-      } else {
-        logDebug('⚠️ No matching image found in media library for course')
-      }
-    }
+    // Create full Tutor LMS structure FIRST (topics/lessons/quizzes).
+    // Images run afterward so a Vercel timeout still leaves a usable course.
+    const createdLessons: Array<{ lessonId: string | number; lesson: any }> = []
 
     // Step 2: Create topics, lessons, and quizzes
     for (let topicIndex = 0; topicIndex < courseStructure.topics.length; topicIndex++) {
@@ -1086,91 +1002,7 @@ export async function createCourseInTutorLMS(
         }
         
         logDebug('✅ Created lesson with ID:', lessonId)
-        
-        // Generate, search, or skip lesson featured image
-        if (shouldGenerateImages === true) {
-          logDebug(`🎨 Generating lesson image for: ${lesson.title}`)
-          await report(`🎨 Generating image for lesson: ${lesson.title}`, topicIndex)
-          
-          const lessonImage = await generateFeaturedImage({
-            title: lesson.title,
-            description: lesson.imageDescription || lesson.title,
-            type: 'lesson',
-            lessonContent: lesson.content
-          })
-          
-          if (!lessonImage.success) {
-            logDebug(`⚠️ Lesson image generation failed for "${lesson.title}":`, lessonImage.error)
-          } else if (lessonImage.imageUrl) {
-            // Upload to WordPress
-            logDebug(`📤 Uploading lesson image to WordPress for: ${lesson.title}`)
-            const uploadResult = await uploadImageToWordPress({
-              imageUrl: lessonImage.imageUrl,
-              title: `${lesson.title} - Lesson Image`,
-              config: config
-            })
-            
-            if (!uploadResult.success) {
-              logDebug(`⚠️ Lesson image upload failed for "${lesson.title}":`, uploadResult.error)
-            } else if (uploadResult.mediaId) {
-              // Set as lesson featured image (thumbnail_id)
-              logDebug(`🔗 Setting lesson featured image for: ${lesson.title}`)
-              const thumbnailResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/${lessonId}`, {
-                method: 'POST',
-                headers: {
-                  'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                  thumbnail_id: uploadResult.mediaId
-                })
-              })
-              
-              if (thumbnailResponse.ok) {
-                logDebug(`✅ Set lesson featured image for "${lesson.title}" with media ID:`, uploadResult.mediaId)
-              } else {
-                const errorText = await thumbnailResponse.text()
-                logDebug(`⚠️ Failed to set lesson featured image for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
-              }
-            }
-          }
-        } else if (shouldSearchImages === true) {
-          // Search for existing image in WordPress media library for lesson
-          logDebug(`🔍 Searching WordPress media library for lesson image: ${lesson.title}`)
-          
-          const lessonSearchText = `${lesson.title} ${lesson.content?.substring(0, 200) || ''}`
-          const lessonSearchResult = await searchWordPressMedia({
-            searchText: lessonSearchText,
-            config: config
-          })
-          
-          if (lessonSearchResult.success && lessonSearchResult.mediaId) {
-            logDebug(`✅ Found matching image in media library for lesson: ${lesson.title}`, lessonSearchResult.mediaId)
-            
-            // Set as lesson featured image
-            const thumbnailResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/${lessonId}`, {
-              method: 'POST',
-              headers: {
-                'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                thumbnail_id: lessonSearchResult.mediaId
-              })
-            })
-            
-            if (thumbnailResponse.ok) {
-              logDebug(`✅ Set lesson featured image from media library for "${lesson.title}" with media ID:`, lessonSearchResult.mediaId)
-            } else {
-              const errorText = await thumbnailResponse.text()
-              logDebug(`⚠️ Failed to set lesson featured image from media library for "${lesson.title}":`, { status: thumbnailResponse.status, error: errorText })
-            }
-          } else {
-            logDebug(`⚠️ No matching image found in media library for lesson: ${lesson.title}`)
-          }
-        } else {
-          logDebug(`⏭️ Skipping lesson image (images disabled) for: ${lesson.title}`)
-        }
+        createdLessons.push({ lessonId, lesson })
       }
 
       // Create quiz for this topic
@@ -1285,6 +1117,122 @@ export async function createCourseInTutorLMS(
           }
         }
       }
+    }
+
+    await report('✅ Tutor LMS structure complete (topics, lessons, quizzes)')
+
+    // Step 3: Images AFTER structure so timeouts don't lose the course
+    logDebug('🔍 Image options check:', { shouldGenerateImages, shouldSearchImages })
+    try {
+      if (shouldGenerateImages === true) {
+        await report('🎨 Generating course featured image...')
+        const courseImage = await generateFeaturedImage({
+          title: courseStructure.course.title,
+          description: courseStructure.course.description,
+          type: 'course'
+        })
+
+        if (!courseImage.success) {
+          await report(`⚠️ Course image generation failed: ${courseImage.error || 'unknown error'}`)
+        } else if (courseImage.imageUrl) {
+          await report('📤 Uploading course featured image to WordPress...')
+          const uploadResult = await uploadImageToWordPress({
+            imageUrl: courseImage.imageUrl,
+            title: `${courseStructure.course.title} - Featured Image`,
+            config: config
+          })
+
+          if (uploadResult.success && uploadResult.mediaId) {
+            const featuredResponse = await fetch(`${config.baseUrl}wp-json/tutor/v1/courses/${courseId}`, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ thumbnail_id: uploadResult.mediaId }),
+              signal: AbortSignal.timeout(60_000),
+            })
+            if (featuredResponse.ok) {
+              await report('✅ Course featured image set')
+            }
+          }
+        }
+
+        for (let i = 0; i < createdLessons.length; i++) {
+          const { lessonId, lesson } = createdLessons[i]
+          await report(`🎨 Generating image for lesson ${i + 1}/${createdLessons.length}: ${lesson.title}`)
+          const lessonImage = await generateFeaturedImage({
+            title: lesson.title,
+            description: lesson.imageDescription || lesson.title,
+            type: 'lesson',
+            lessonContent: lesson.content
+          })
+
+          if (!lessonImage.success || !lessonImage.imageUrl) {
+            logDebug(`⚠️ Lesson image generation failed for "${lesson.title}":`, lessonImage.error)
+            continue
+          }
+
+          const uploadResult = await uploadImageToWordPress({
+            imageUrl: lessonImage.imageUrl,
+            title: `${lesson.title} - Lesson Image`,
+            config: config
+          })
+
+          if (!uploadResult.success || !uploadResult.mediaId) continue
+
+          await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/${lessonId}`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ thumbnail_id: uploadResult.mediaId }),
+            signal: AbortSignal.timeout(60_000),
+          })
+        }
+      } else if (shouldSearchImages === true) {
+        await report('🔍 Searching WordPress media library for course image...')
+        const searchResult = await searchWordPressMedia({
+          searchText: `${courseStructure.course.title} ${courseStructure.course.description}`,
+          config: config
+        })
+        if (searchResult.success && searchResult.mediaId) {
+          await fetch(`${config.baseUrl}wp-json/tutor/v1/courses/${courseId}`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ thumbnail_id: searchResult.mediaId }),
+            signal: AbortSignal.timeout(60_000),
+          })
+        }
+
+        for (const { lessonId, lesson } of createdLessons) {
+          const lessonSearchResult = await searchWordPressMedia({
+            searchText: `${lesson.title} ${lesson.content?.substring(0, 200) || ''}`,
+            config: config
+          })
+          if (lessonSearchResult.success && lessonSearchResult.mediaId) {
+            await fetch(`${config.baseUrl}wp-json/tutor/v1/lessons/${lessonId}`, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ thumbnail_id: lessonSearchResult.mediaId }),
+              signal: AbortSignal.timeout(60_000),
+            })
+          }
+        }
+      } else {
+        await report('⏭️ Skipping AI images (disabled)')
+      }
+    } catch (imageError: any) {
+      // Structure already exists — do not fail the whole course for image issues/timeouts
+      logDebug('⚠️ Image phase interrupted:', imageError?.message || imageError)
+      await report(`⚠️ Image phase interrupted: ${imageError?.message || 'unknown error'}. Course structure was still created.`)
     }
 
     return {

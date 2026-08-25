@@ -348,7 +348,7 @@ const CourseBuilder = () => {
       // Stream ended without a complete/error event (common when Vercel kills the function)
       setLogs(prev => [
         ...prev,
-        '❌ Connection closed before course creation finished. The server may have timed out while writing to Tutor LMS. Check Created Courses / WordPress — the course may still have been partially created.'
+        '❌ Connection closed before course creation finished. On Vercel Hobby the server limit is 5 minutes — if AI images were enabled, structure may still exist in WordPress (check Created Courses / Tutor LMS). Tip: disable featured-image generation for faster completes, then add images later.'
       ])
       setCreating(false)
     } catch (error: any) {
