@@ -176,9 +176,9 @@ const CourseBuilder = () => {
     // Content from Pinecone: ~5,000 tokens (average)
     const estimatedInputTokens = 2000 + 1000 + 5000
     
-    // Check if multi-call will be used (threshold: 28,000 output tokens)
-    const useMultiCall = estimatedOutputTokens > 28000
-    const topicsPerBatch = 3
+    // Check if multi-call will be used (matches server-side shouldUseMultiCall)
+    const useMultiCall = totalLessons >= 12 || estimatedOutputTokens > 18000
+    const topicsPerBatch = courseData.lessonsPerTopic >= 4 ? 1 : courseData.lessonsPerTopic >= 3 ? 2 : 3
     const numberOfBatches = useMultiCall 
       ? Math.ceil(courseData.numberOfTopics / topicsPerBatch) 
       : 1

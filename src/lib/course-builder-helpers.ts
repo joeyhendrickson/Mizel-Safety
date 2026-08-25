@@ -14,8 +14,8 @@ function logDebug(message: string, data?: any) {
  */
 const COURSE_MODEL = 'gpt-5.6-terra' as const
 const MAX_COMPLETION_TOKENS = 32767
-/** Use multi-call when estimated output exceeds ~85% of model limit */
-const MULTI_CALL_TOKEN_THRESHOLD = 28000
+/** Use multi-call when estimated output exceeds ~55% of model limit */
+const MULTI_CALL_TOKEN_THRESHOLD = 18000
 
 /** Match course-builder UI estimate (lessons + 20-question quizzes + metadata) */
 function estimateCourseOutputTokens(numberOfTopics: number, lessonsPerTopic: number): number {
@@ -27,6 +27,21 @@ function estimateCourseOutputTokens(numberOfTopics: number, lessonsPerTopic: num
     5000 +
     numberOfTopics * 200
   )
+}
+
+function shouldUseMultiCall(numberOfTopics: number, lessonsPerTopic: number): boolean {
+  const totalLessons = numberOfTopics * lessonsPerTopic
+  return (
+    totalLessons >= 12 ||
+    estimateCourseOutputTokens(numberOfTopics, lessonsPerTopic) > MULTI_CALL_TOKEN_THRESHOLD
+  )
+}
+
+/** Smaller batches when each topic carries more lessons/quiz content */
+function getTopicsPerBatch(lessonsPerTopic: number): number {
+  if (lessonsPerTopic >= 4) return 1
+  if (lessonsPerTopic >= 3) return 2
+  return 3
 }
 
 function courseStructureStats(courseStructure: { topics?: any[]; course?: { tags?: string[] } }) {
@@ -331,8 +346,8 @@ IMPORTANT REQUIREMENTS:
     const estimatedOutputTokens = estimateCourseOutputTokens(numberOfTopics, lessonsPerTopic)
 
     // Check if course is too large for a single API call
-    if (estimatedOutputTokens > MULTI_CALL_TOKEN_THRESHOLD) {
-      console.log(`📊 Course is large (${Math.round(estimatedOutputTokens)} tokens). Splitting into multiple API calls...`)
+    if (shouldUseMultiCall(numberOfTopics, lessonsPerTopic)) {
+      console.log(`📊 Course is large (${Math.round(estimatedOutputTokens)} tokens, ${totalLessons} lessons). Splitting into multiple API calls...`)
       return await generateCourseInBatches({
         courseData,
         content,
@@ -403,12 +418,18 @@ IMPORTANT REQUIREMENTS:
       console.error('❌ Failed to parse course structure JSON:', parseError)
       console.error('📝 Response length:', reply.length)
       console.error('🔚 Last 200 chars:', reply.slice(-200))
-      const detail = parseError?.message || String(parseError)
-      return {
-        success: false,
-        message: `Failed to parse generated course structure: ${detail} (finish_reason=${finishReason || 'unknown'})`,
-        error: detail
-      }
+      console.warn('⚠️ Falling back to multi-call generation after parse failure...')
+      return await generateCourseInBatches({
+        courseData,
+        content,
+        numberOfTopics,
+        lessonsPerTopic,
+        totalLessons,
+        totalQuizzes,
+        openai,
+        contentText,
+        mappedDifficulty
+      })
     }
 
     if (!courseStructure.course || !courseStructure.topics) {
@@ -579,7 +600,7 @@ async function generateCourseInBatches(params: {
 
     // Step 2: Generate topics in batches (with linear progression context)
     console.log(`📚 Step 2/3: Generating ${numberOfTopics} topics in batches...`)
-    const topicsPerBatch = 3 // Generate 3 topics per API call for safety
+    const topicsPerBatch = getTopicsPerBatch(lessonsPerTopic)
     const batches: number[][] = []
     
     for (let i = 0; i < numberOfTopics; i += topicsPerBatch) {
@@ -622,6 +643,38 @@ async function generateCourseInBatches(params: {
       })
 
       if (!batchResult.success) {
+        if (topicNumbers.length > 1) {
+          console.warn(`⚠️ Batch ${batchIndex + 1} failed (${batchResult.message}). Retrying topics one at a time...`)
+          for (const topicNum of topicNumbers) {
+            const previousTopicsContextForOne = allTopics.length > 0
+              ? `\n\nPREVIOUSLY GENERATED TOPICS (for reference and linear progression):\n${allTopics.map((t, idx) =>
+                  `Topic ${idx + 1}: ${t.title}\nSummary: ${t.summary}\nLessons: ${t.lessons.map((l: any) => l.title).join(', ')}`
+                ).join('\n\n')}\n\nIMPORTANT: The topics you generate should build upon and progress logically from the topics above.`
+              : ''
+
+            const singleResult = await generateTopicBatch({
+              courseData,
+              contentText,
+              mappedDifficulty,
+              topicNumbers: [topicNum],
+              topicOutline,
+              lessonsPerTopic,
+              openai,
+              previousTopicsContext: previousTopicsContextForOne,
+              isFirstBatch: allTopics.length === 0,
+              isLastBatch: topicNum === numberOfTopics,
+              totalTopics: numberOfTopics
+            })
+
+            if (!singleResult.success) {
+              return singleResult
+            }
+
+            allTopics.push(...singleResult.topics)
+            console.log(`✅ Topic ${topicNum} complete`)
+          }
+          continue
+        }
         return batchResult
       }
 
@@ -860,20 +913,51 @@ Return JSON:
     })
 
     const finishReason = completion.choices[0]?.finish_reason
+    const reply = completion.choices[0]?.message?.content || ''
+
     if (finishReason === 'length') {
+      if (topicNumbers.length > 1) {
+        return {
+          success: false,
+          message: `Topic batch ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]} was truncated.`,
+        }
+      }
       return {
         success: false,
-        message: `Topic batch ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]} was truncated. Try fewer lessons per topic.`,
+        message: `Topic ${topicNumbers[0]} was truncated. Try fewer lessons per topic.`,
       }
     }
 
-    const result = extractJsonObject(completion.choices[0]?.message?.content || '')
+    let result: any
+    try {
+      result = extractJsonObject(reply)
+    } catch (parseError: any) {
+      if (topicNumbers.length > 1) {
+        return {
+          success: false,
+          message: `Topic batch ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]} returned invalid JSON.`,
+          error: parseError?.message || String(parseError),
+        }
+      }
+      return {
+        success: false,
+        message: `Topic ${topicNumbers[0]} returned invalid JSON.`,
+        error: parseError?.message || String(parseError),
+      }
+    }
+
     const topics = result.topics || []
 
     if (topics.length < topicNumbers.length) {
+      if (topicNumbers.length > 1) {
+        return {
+          success: false,
+          message: `Topic batch ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]} returned ${topics.length}/${topicNumbers.length} topics.`,
+        }
+      }
       return {
         success: false,
-        message: `Topic batch ${topicNumbers[0]}-${topicNumbers[topicNumbers.length - 1]} returned ${topics.length}/${topicNumbers.length} topics.`,
+        message: `Topic ${topicNumbers[0]} was incomplete (${topics.length} topic returned).`,
       }
     }
     
