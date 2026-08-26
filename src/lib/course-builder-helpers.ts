@@ -991,6 +991,160 @@ Return JSON:
   }
 }
 
+/** Phase A: Pinecone + course metadata/outline (lightweight, for client-orchestrated generation) */
+export async function prepareCourseOutline(params: { courseData: any }) {
+  try {
+    const { courseData } = params
+    const numberOfTopics = courseData.numberOfTopics || 6
+    const lessonsPerTopic = courseData.lessonsPerTopic || 4
+
+    const contentResult = await queryPineconeContent({
+      title: courseData.title,
+      description: courseData.description,
+      duration: 3,
+      difficulty: courseData.difficulty,
+    })
+
+    if (!contentResult.success) {
+      return {
+        success: false,
+        message: contentResult.message || 'Failed to query course content',
+        error: contentResult.error,
+      }
+    }
+
+    const content = contentResult.content
+    const contentText =
+      content.allContent && content.allContent.length > 0
+        ? content.allContent.map((c: CourseContent) => `From ${c.fileName}: ${c.text}`).join('\n\n---\n\n')
+        : 'No specific training materials found. Generate comprehensive content based on industry best practices and OSHA standards.'
+
+    const difficultyMap: { [key: string]: string } = {
+      beginner: 'beginner',
+      intermediate: 'intermediate',
+      expert: 'expert',
+    }
+    const mappedDifficulty = difficultyMap[courseData.difficulty] || 'beginner'
+
+    const openaiApiKey = process.env.OPENAI_API_KEY
+    if (!openaiApiKey) {
+      return { success: false, message: 'Missing OpenAI API key' }
+    }
+    const openai = new OpenAI({ apiKey: openaiApiKey })
+
+    const metadataResult = await generateCourseMetadata({
+      courseData,
+      contentText,
+      mappedDifficulty,
+      numberOfTopics,
+      lessonsPerTopic,
+      openai,
+    })
+
+    if (!metadataResult.success) {
+      return metadataResult
+    }
+
+    // Cap knowledge-base text so it can be passed between serverless calls safely
+    const contentSnippet = contentText.substring(0, 12000)
+
+    return {
+      success: true,
+      courseMetadata: metadataResult.courseMetadata,
+      topicOutline: metadataResult.topicOutline || [],
+      contentSnippet,
+      mappedDifficulty,
+      numberOfTopics,
+      lessonsPerTopic,
+      documentsFound: content.total,
+    }
+  } catch (error: any) {
+    return {
+      success: false,
+      message: 'Failed to prepare course outline',
+      error: error?.message || String(error),
+    }
+  }
+}
+
+/** Phase B: Generate a single topic (own serverless timeout budget) */
+export async function generateOneCourseTopic(params: {
+  courseData: any
+  contentSnippet: string
+  mappedDifficulty: string
+  topicNumber: number
+  topicOutline: any[]
+  previousTopics: any[]
+  lessonsPerTopic: number
+  totalTopics: number
+}) {
+  try {
+    const {
+      courseData,
+      contentSnippet,
+      mappedDifficulty,
+      topicNumber,
+      topicOutline,
+      previousTopics,
+      lessonsPerTopic,
+      totalTopics,
+    } = params
+
+    const openaiApiKey = process.env.OPENAI_API_KEY
+    if (!openaiApiKey) {
+      return { success: false, message: 'Missing OpenAI API key' }
+    }
+    const openai = new OpenAI({ apiKey: openaiApiKey })
+
+    const previousTopicsContext =
+      previousTopics.length > 0
+        ? `\n\nPREVIOUSLY GENERATED TOPICS (for reference and linear progression):\n${previousTopics
+            .map(
+              (t, idx) =>
+                `Topic ${idx + 1}: ${t.title}\nSummary: ${t.summary}\nLessons: ${(t.lessons || []).map((l: any) => l.title).join(', ')}`
+            )
+            .join('\n\n')}\n\nIMPORTANT: The topics you generate should build upon and progress logically from the topics above.`
+        : ''
+
+    const batchResult = await generateTopicBatch({
+      courseData,
+      contentText: contentSnippet || '',
+      mappedDifficulty,
+      topicNumbers: [topicNumber],
+      topicOutline,
+      lessonsPerTopic,
+      openai,
+      previousTopicsContext,
+      isFirstBatch: previousTopics.length === 0,
+      isLastBatch: topicNumber === totalTopics,
+      totalTopics,
+    })
+
+    if (!batchResult.success) {
+      return batchResult
+    }
+
+    const topic = batchResult.topics?.[0]
+    if (!topic) {
+      return {
+        success: false,
+        message: `No topic returned for topic ${topicNumber}`,
+      }
+    }
+
+    return {
+      success: true,
+      topic,
+    }
+  } catch (error: any) {
+    return {
+      success: false,
+      message: `Failed to generate topic ${params.topicNumber}`,
+      error: error?.message || String(error),
+    }
+  }
+}
+
 export async function createCourseInTutorLMS(
   courseStructure: any, 
   shouldGenerateImages: boolean = false,

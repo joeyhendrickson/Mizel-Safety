@@ -283,13 +283,15 @@ const CourseBuilder = () => {
     const scale = options?.progressScale ?? { offset: 0, factor: 1 }
     let lastEvent: any
     let completed = false
+    let buffer = ''
 
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
 
-      const chunk = decoder.decode(value)
-      const lines = chunk.split('\n')
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() || ''
 
       for (const line of lines) {
         if (!line.startsWith('data: ')) continue
@@ -321,6 +323,13 @@ const CourseBuilder = () => {
     return { completed, lastEvent }
   }
 
+  const slimTopicsForContext = (topics: any[]) =>
+    topics.map((t) => ({
+      title: t.title,
+      summary: t.summary,
+      lessons: (t.lessons || []).map((l: any) => ({ title: l.title })),
+    }))
+
   const handleCreateCourse = async () => {
     if (!courseData.title.trim() || !courseData.description.trim()) {
       alert('Please fill in course title and description')
@@ -335,7 +344,7 @@ const CourseBuilder = () => {
     setCreatedCourse(null)
 
     try {
-      const COURSE_CREATE_TIMEOUT_MS = 30 * 60 * 1000
+      const COURSE_CREATE_TIMEOUT_MS = 45 * 60 * 1000
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), COURSE_CREATE_TIMEOUT_MS)
       const fetchOptions = {
@@ -344,43 +353,114 @@ const CourseBuilder = () => {
         signal: controller.signal,
       }
 
-      // Phase 1: AI content generation (own 800s Vercel budget)
-      const structureResponse = await fetch('/api/course-builder/create-structure', {
+      // Phase A: outline (own 800s budget)
+      const outlineResponse = await fetch('/api/course-builder/create-outline', {
         ...fetchOptions,
         body: JSON.stringify(courseData),
       })
 
-      const structureResult = await consumeCourseSSE(structureResponse, {
-        progressScale: { offset: 0, factor: 0.5 },
+      const outlineResult = await consumeCourseSSE(outlineResponse, {
+        progressScale: { offset: 0, factor: 0.15 },
         onComplete: () => false,
       })
 
-      if (!structureResult.lastEvent?.courseStructure) {
+      const outline = outlineResult.lastEvent
+      if (!outline?.courseMetadata || !Array.isArray(outline?.topicOutline)) {
         setLogs((prev) => [
           ...prev,
-          '❌ Phase 1 ended before course content was generated. Large courses use multiple AI calls — check Vercel logs, then retry.',
+          '❌ Outline phase ended before a topic plan was ready. Hard-refresh the page (Cmd+Shift+R) and try again.',
         ])
         setCreating(false)
+        clearTimeout(timeoutId)
         return
       }
 
-      setCurrentStep('structure_ready')
-      setProgress(50)
+      const numberOfTopics = Number(outline.numberOfTopics) || courseData.numberOfTopics
+      const lessonsPerTopic = Number(outline.lessonsPerTopic) || courseData.lessonsPerTopic
+      const allTopics: any[] = []
 
-      // Phase 2: Tutor LMS publish (fresh 800s budget; images run in background if enabled)
+      // Phase B: one topic per request (each gets its own 800s budget)
+      for (let topicNumber = 1; topicNumber <= numberOfTopics; topicNumber++) {
+        const topicStart = 15 + ((topicNumber - 1) / numberOfTopics) * 55
+        setProgress(Math.round(topicStart))
+        setCurrentStep(`generating_topic_${topicNumber}`)
+
+        const topicResponse = await fetch('/api/course-builder/generate-topic', {
+          ...fetchOptions,
+          body: JSON.stringify({
+            courseData,
+            contentSnippet: outline.contentSnippet,
+            mappedDifficulty: outline.mappedDifficulty,
+            topicNumber,
+            topicOutline: outline.topicOutline,
+            previousTopics: slimTopicsForContext(allTopics),
+            lessonsPerTopic,
+            totalTopics: numberOfTopics,
+          }),
+        })
+
+        const topicResult = await consumeCourseSSE(topicResponse, {
+          progressScale: {
+            offset: topicStart,
+            factor: 55 / numberOfTopics / 100,
+          },
+          onComplete: () => false,
+        })
+
+        if (!topicResult.lastEvent?.topic) {
+          setLogs((prev) => [
+            ...prev,
+            `❌ Topic ${topicNumber}/${numberOfTopics} failed to generate. ${allTopics.length} topic(s) completed before this failure — retry, or reduce lessons per topic.`,
+          ])
+          setCreating(false)
+          clearTimeout(timeoutId)
+          return
+        }
+
+        allTopics.push(topicResult.lastEvent.topic)
+        setProgress(Math.round(15 + (topicNumber / numberOfTopics) * 55))
+      }
+
+      const courseStructure = {
+        course: {
+          ...outline.courseMetadata,
+          totalTopics: numberOfTopics,
+          totalLessons: numberOfTopics * lessonsPerTopic,
+          lessonsPerTopic,
+          totalQuizzes: numberOfTopics,
+        },
+        topics: allTopics,
+      }
+
+      const statistics = {
+        totalTopics: allTopics.length,
+        totalLessons: allTopics.reduce((sum, t) => sum + (t.lessons?.length || 0), 0),
+        totalQuizzes: allTopics.filter((t) => t.quiz).length,
+        totalQuestions: allTopics.reduce((sum, t) => sum + (t.quiz?.questions?.length || 0), 0),
+        totalTags: courseStructure.course.tags?.length || 0,
+      }
+
+      setLogs((prev) => [
+        ...prev,
+        `✅ All content ready: ${statistics.totalTopics} topics, ${statistics.totalLessons} lessons, ${statistics.totalQuizzes} quizzes. Publishing to Tutor LMS...`,
+      ])
+      setProgress(70)
+      setCurrentStep('publishing')
+
+      // Phase C: Tutor LMS publish (fresh 800s budget; images in background)
       const publishResponse = await fetch('/api/course-builder/publish-course', {
         ...fetchOptions,
         body: JSON.stringify({
           courseData,
-          courseStructure: structureResult.lastEvent.courseStructure,
-          statistics: structureResult.lastEvent.statistics,
+          courseStructure,
+          statistics,
         }),
       }).finally(() => {
         clearTimeout(timeoutId)
       })
 
       const publishResult = await consumeCourseSSE(publishResponse, {
-        progressScale: { offset: 50, factor: 0.5 },
+        progressScale: { offset: 70, factor: 0.3 },
         onComplete: (data) => {
           setProgress(100)
           setCurrentStep('completed')
@@ -395,7 +475,7 @@ const CourseBuilder = () => {
       if (!publishResult.completed) {
         setLogs((prev) => [
           ...prev,
-          '❌ Phase 2 ended before Tutor LMS publish finished. The AI content from phase 1 is still in memory — retry publish, or check Tutor LMS / Created Courses in case partial structure was saved.',
+          '❌ Publish phase ended before Tutor LMS finished. AI content was generated — check Tutor LMS / Created Courses for a partial course, then retry.',
         ])
         setCreating(false)
       }
@@ -406,7 +486,7 @@ const CourseBuilder = () => {
 
       if (error.name === 'AbortError' || error.message?.includes('timeout')) {
         errorMessage =
-          'Request timed out after 30 minutes. Try again with featured images disabled, or check Created Courses / Tutor LMS for a partially created course.'
+          'Request timed out. Hard-refresh the page and try again with featured images disabled if needed.'
       } else if (error.message?.includes('Failed to fetch') || error.message?.includes('network')) {
         errorMessage =
           'Network error: Unable to connect to the server. Please check your connection and try again.'
