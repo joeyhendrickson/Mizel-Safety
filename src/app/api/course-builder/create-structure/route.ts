@@ -1,7 +1,7 @@
 import { queryPineconeContent, generateEnhancedCourse } from '@/lib/course-builder-helpers'
-import { COURSE_BUILDER_MAX_DURATION, createSSEStream, sseResponse } from '@/lib/course-builder-sse'
+import { createSSEStream, sseResponse } from '@/lib/course-builder-sse'
 
-export const maxDuration = COURSE_BUILDER_MAX_DURATION
+export const maxDuration = 800
 export const runtime = 'nodejs'
 
 /** Phase 1: Pinecone + AI course structure (fresh 800s budget on Vercel Pro) */

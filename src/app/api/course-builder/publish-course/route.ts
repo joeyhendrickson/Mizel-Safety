@@ -3,10 +3,10 @@ import {
   createCourseInTutorLMS,
   runCourseImagePhase,
 } from '@/lib/course-builder-helpers'
-import { COURSE_BUILDER_MAX_DURATION, createSSEStream, sseResponse } from '@/lib/course-builder-sse'
+import { createSSEStream, sseResponse } from '@/lib/course-builder-sse'
 import { saveCreatedCourseRecord } from '@/lib/save-created-course'
 
-export const maxDuration = COURSE_BUILDER_MAX_DURATION
+export const maxDuration = 800
 export const runtime = 'nodejs'
 
 /** Phase 2: Tutor LMS publish (+ optional background images). Fresh 800s budget. */

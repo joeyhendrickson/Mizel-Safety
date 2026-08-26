@@ -1,5 +1,3 @@
-export const COURSE_BUILDER_MAX_DURATION = 800
-
 export type CourseBuilderSSEPayload = {
   type: string
   message?: string
